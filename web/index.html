@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TwinVis Studio</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<header><b><svg width="26" height="26" viewBox="0 0 26 26"><path d="M2 3h22L13 23z" fill="#6ee6cc"/><path d="M2 3h11v20z" fill="#52a4ff"/></svg>TwinVis <small>Studio</small></b><button id="projectButton" title="Projekte öffnen, erstellen und veröffentlichen">Projekte</button><div></div><button id="fullscreen" hidden>Vollbild</button>
+<button id="connection"><i></i><em>Simulation</em></button>
+<button id="versions" data-icon="clock" title="Projektversionen"></button>
+<button id="save" data-icon="save">Speichern</button><a href="/run" id="run" data-icon="play">Vorschau</a></header>
+<main>
+<section id="rail"><button id="pages" data-icon="pages" title="Seiten"></button><button id="tree" data-icon="tree" title="Targetbrowser"></button><button id="layers" data-icon="layers" title="Ebenen"></button><button id="tools" data-icon="tools" title="Werkzeuge"></button><div></div><button id="restore" data-icon="panels" title="Fenster zurücksetzen"></button></section>
+<aside id="left"><nav><strong id="paneTitle">Seiten</strong><button id="new" data-icon="plus" title="Seite anlegen"></button><button id="closeLeft" data-icon="close" title="Fenster schließen"></button></nav>
+<section id="search"><input id="filter" type="search" placeholder="Seiten suchen …"></section><section id="list"></section></aside>
+<div id="splitLeft" class="split"></div>
+<article>
+<nav id="bar"><button id="undo" data-icon="undo" title="Rückgängig · Strg+Z"></button><button id="redo" data-icon="redo" title="Wiederholen · Strg+Y"></button><hr>
+<button id="pointer" class="active" data-icon="pointer" title="Auswählen · V"></button><button id="pan" data-icon="pan" title="Verschieben · H oder Leertaste"></button><button id="snap" data-icon="grid" title="Am Raster ausrichten · 8 px"></button><hr>
+<select id="tool" aria-label="Werkzeug"></select><button id="add" data-icon="plus" title="Einfügen">Einfügen</button><strong></strong>
+<button id="dock" data-icon="panel" title="Eigenschaften ein-/ausblenden"></button><button id="focus" data-icon="focus" title="Arbeitsfläche maximieren · F8"></button>
+</nav>
+<div id="tabs"></div>
+<section id="desk"><div id="canvas"></div></section>
+<footer><span id="status"></span><button id="minus" data-icon="minus" title="Verkleinern"></button><button id="zoom" title="Auf 100 % zoomen"></button><button id="plus" data-icon="plus" title="Vergrößern"></button><button id="fit" title="Seite einpassen · F">Einpassen</button></footer>
+</article>
+<div id="splitRight" class="split"></div>
+<aside id="right"><nav id="grip"><strong>Eigenschaften</strong><button id="float" data-icon="float" title="Fenster lösen oder andocken"></button><button id="closeRight" data-icon="close" title="Fenster schließen"></button></nav><div id="propBar"><input id="propSearch" type="search" placeholder="Eigenschaft suchen …"><button id="fold" title="Alle Gruppen auf- oder zuklappen">↕</button></div><section id="inspector"></section></aside>
+</main>
+<dialog id="adsDialog"><form method="dialog"><nav><strong>TwinCAT ADS</strong><button data-icon="close" title="Schließen"></button></nav></form>
+<label>Installierte ADS-Routen<select id="routeList"></select></label><button id="refreshRoutes">Routen aktualisieren</button>
+<details id="routeSetup"><summary>Route hinzufügen</summary>
+<label>Name<input id="routeName"></label><label>IPv4 oder Hostname<input id="routeHost"></label>
+<label>AMS-Net-ID<input id="routeNet" placeholder="1.2.3.4.1.1"></label>
+<div class="actions"><button id="routeManager">TwinCAT öffnen</button><button id="addRoute">Route anlegen</button></div>
+<p id="routeMessage" role="status"></p></details>
+<div class="pair"><label>AMS-Net-ID<input id="net" placeholder="AMS-Net-ID"></label><label>SPS-Port<input id="port" type="number" min="851" max="899" value="851"></label></div>
+<label id="operationOption" hidden><input type="checkbox" id="operate"> Originalbedienung für diese Verbindung aktivieren</label><p id="message">Simulation aktiv</p>
+<section id="watch"></section><div class="actions"><button id="disconnect">Trennen</button><button id="connect" class="primary">Live-Lesen aktivieren</button></div></dialog>
+<dialog id="projectsDialog"><form method="dialog"><nav><strong>HMI-Projekte</strong><button data-icon="close" title="Schließen"></button></nav></form>
+<section id="projectList"></section>
+<div class="actions"><input id="projectName" aria-label="Projektname" placeholder="Name für neues Projekt"><button id="createProject" class="primary">Erstellen</button></div>
+<label>Variablenkatalog importieren<input id="importTypes" type="file" accept=".tmc,.xml"></label>
+<label>Startseite der veröffentlichten HMI<select id="startPage"></select></label>
+<div class="actions"><button id="publish" class="primary">Veröffentlichen</button><a id="openPublished" target="_blank">Vollbildansicht öffnen</a></div>
+<p id="projectMessage" role="status"></p></dialog>
+<dialog id="history"><form method="dialog"><nav><strong>Projektversionen</strong><button data-icon="close"></button></nav></form><section></section></dialog>
+<script type="module" src="/studio.js"></script></body></html>

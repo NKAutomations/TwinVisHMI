@@ -1,0 +1,6 @@
+data/
+.runtime/
+__pycache__/
+.rungstone/
+*.log
+TwinVis-Studio-Windows-x64.zip
