@@ -1,12 +1,11 @@
 """Open this installation, or reuse the local Studio server if it is already running."""
 import http.client
 import webbrowser
-import sys
 import ads
-from server import Studio,ThreadingHTTPServer,data
+from server import Studio,ThreadingHTTPServer
 
 if __name__=='__main__':
-    if '--write' in sys.argv or (data/'operation-target.json').exists():ads.configure_writes()
+    ads.configure_writes()
     url='http://127.0.0.1:8765/'
     try:
         http=ThreadingHTTPServer(('127.0.0.1',8765),Studio)

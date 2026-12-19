@@ -1,8 +1,10 @@
 # ADS-Schreibmodus
 
-**Start-Schreibmodus.cmd** startet den lokalen Editor und seine Vorschau mit Unterstützung für ADS-Schreibbefehle. Vor dem Start den bisherigen lokalen TwinVis-Server beenden. **Start.cmd** und die Tablet-Ansicht starten im Lesemodus.
+**Start.cmd** startet den lokalen Editor in der Simulation. Unter **ADS** kann die Verbindung lesend oder mit Schreibbetrieb hergestellt werden. Die Tablet-Ansicht läuft im Lesemodus.
 
-Das Standardprojekt verwendet **data/ads-permissions.json**. Eigene Projekte verwenden **data/projects/PROJEKT-ID/ads-permissions.json**. Die Projekt-ID steht in der Editor-URL. Er verlangt eine Übereinstimmung von AMS-Net-ID, Port, Pfad, Typ und Aktion. Der Pfad muss dem nach der Frame- und Indexauflösung angezeigten Bindungspfad entsprechen. Das folgende Beispiel stammt aus dem isolierten Testziel.
+Für ein selbst erstelltes Projekt **Schreiben für dieses Projekt aktivieren** und **Lesen & Schreiben verbinden** wählen. TwinVis leitet die Schreibpfade aus gespeicherten Schalt-, Eingabe- und ADS-Indexbindungen einschließlich eingebetteter Frames ab. Beim Speichern werden die Pfade der aktiven Sitzung aktualisiert. Die Vorschau übernimmt die Verbindung. Beim Starten der Runtime speichert Studio das gewählte Ziel und den Bedienmodus lokal.
+
+Für explizite Symbolregeln unterstützt das Standardprojekt **data/ads-permissions.json**. Eigene Projekte können solche Regeln in **data/projects/PROJEKT-ID/ads-permissions.json** ablegen. Die Projekt-ID steht in der Editor-URL. Das Profil bindet die Regeln an AMS-Net-ID, Port, Symbolpfad, Typ und Aktion. Das folgende Beispiel stammt aus dem isolierten Testziel.
 
 ```json
 {
@@ -16,7 +18,7 @@ Das Standardprojekt verwendet **data/ads-permissions.json**. Eigene Projekte ver
 
 Numerische Freigaben enthalten den fachlich zulässigen Bereich. Bei Texten kann `maxBytes` die maximale Bytezahl einschließlich Terminator begrenzen. Umschalten liest den aktuellen Zustand serverseitig unmittelbar vor dem Schreiben. Nach dem Schreiben liest der Server den Wert zurück und meldet Abweichungen. Die Annahme eines Auftrags bestätigt die ADS-Übertragung. Eine physische Rückmeldung kommt aus dem jeweiligen Statussignal.
 
-Für die Original-Tastaktion verwendet TwinVis **Drücken** und **Loslassen**. Ein eigener Button erhält dieselbe Funktion über **Verhalten → Aktion → Tasten**. Ein freigegebener BOOL-Pfad bekommt den Modus **hold**, eine **maxHoldMs**-Grenze zwischen 100 und 3000 sowie **plcTimeoutVerified** mit dem Wert true. Der Server gibt den Taster bei Ablauf zurück. Die PLC muss für den Fall eines Prozess- oder Leitungsabbruchs ebenfalls eine Rücknahme besitzen.
+Für die Tastaktion verwendet TwinVis **Drücken** und **Loslassen**. Ein eigener Button erhält diese Funktion über **Verhalten → Aktion → Tasten**. Der Projektmodus setzt den BOOL-Wert beim Ablauf von 750 ms zurück. Für eine explizite Symbolregel gehören der Modus **hold**, **maxHoldMs** zwischen 100 und 3000 und **plcTimeoutVerified** mit dem Wert true zum Profil. Die PLC behandelt die Rücknahme bei einem Prozess- oder Leitungsabbruch.
 
 Für Funktionen, die einen definierten Impuls erwarten, gibt es **pulse**, **durationMs** und **plcTimeoutVerified**. Die Impulslänge kann zwischen 50 und 500 ms liegen. Die passende Betriebsart bestimmt die PLC-Auswertung.
 
@@ -26,7 +28,7 @@ Versuche und Rückleseergebnisse werden in **data/ads-audit.jsonl** protokollier
 
 ## Gemeinsame Freigabe der Originalbedienung
 
-Eine vorbereitete Installation ordnet die Sammelfreigabe in **data/operation-target.json** einem ADS-Ziel zu. In **TwinCAT ADS** einmal **Originalbedienung für diese Verbindung aktivieren** auswählen und mit **Bedienbetrieb verbinden** verbinden. Die Vorschau übernimmt die Sitzung. Eine laufende Lesesitzung vorher trennen. Die Freigabe endet mit der Sitzung.
+Eine vorbereitete Installation ordnet die Sammelfreigabe des Imports in **data/operation-target.json** einem ADS-Ziel zu. Unter **ADS** dieses Ziel wählen, **Schreiben für dieses Projekt aktivieren** und mit **Lesen & Schreiben verbinden** verbinden. Eine laufende Lesesitzung vorher trennen. Die Freigabe im Editor endet mit der Sitzung.
 
 Der Server leitet zulässige Skalarpfade aus den importierten Aktionen und ihren aufgelösten Bindungen ab. Bei jedem Befehl überprüft er den aufgelösten Pfad, den ADS-Typ, die aktuelle Symbolversion und vorhandene Eingabegrenzen. Freie Schreibzugriffe auf den gesamten SPS-Variablenbaum werden dadurch nicht aktiviert.
 

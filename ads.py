@@ -107,6 +107,8 @@ class Gateway:
         self.aliases={}
         self.holds={}
         self.operations={}
+        self.operation_mode=None
+        self.operation_patterns={}
         self.feed=None
         self.feed_owner=None
         self.feed_seen=0
@@ -123,13 +125,15 @@ class Gateway:
         self.cache.clear()
         self.rules={}
         self.operations={}
+        self.operation_mode=None
+        self.operation_patterns={}
         self.session=None
     def version(self):
         if self.io.state()!=5:raise AdsError('SPS nicht in RUN')
         v=self.io.read(0xF008,0,1)
         if len(v)!=1:raise AdsError('Symbolversion fehlt')
         return v
-    def connect(self,net,port,policy_dir=None,operate=False):
+    def connect(self,net,port,policy_dir=None,operate=False,published=False):
         self.close()
         self.io=self.driver(net,port)
         self.target=f'{net}:{port}'
@@ -148,10 +152,11 @@ class Gateway:
                 typ=m[2]
             roots.append([name,typ,dims])
         if self.version()!=self.rev:raise AdsError('Symboltabelle wurde geändert')
-        db=json.loads((DATA/'types.json').read_bytes())
+        folder=policy_dir or DATA
+        db=json.loads((folder/'types.json').read_bytes())
         self.names={r[0].lower():r[0] for r in roots}
         self.aliases={k.lower():'.'+v for k,v in db.get('aliases',{}).items()}
-        policy=(policy_dir or DATA)/'ads-permissions.json'
+        policy=folder/'ads-permissions.json'
         if self.enable_writes and self.driver is not ReadOnlyNative and policy.exists():
             rules=json.loads(policy.read_bytes())
             if rules.get('target')==self.target:
@@ -161,18 +166,35 @@ class Gateway:
         if operate:
             if not self.enable_writes or self.driver is ReadOnlyNative:
                 raise PermissionError('TwinVis läuft im Lesemodus')
-            folder=policy_dir or DATA
             metadata=folder/'operation-target.json'
-            if not metadata.is_file() or json.loads(metadata.read_bytes()).get('target')!=self.target:
-                raise PermissionError('Die gemeinsame Bedienfreigabe passt nicht zu diesem ADS-Ziel')
-            from operation import action_rules
-            self.operations=action_rules(folder)
+            if metadata.is_file() or (folder/'Bindungen.csv').is_file():
+                if not metadata.is_file() or json.loads(metadata.read_bytes()).get('target')!=self.target:
+                    raise PermissionError('Die Bedienfreigabe passt nicht zu diesem ADS-Ziel')
+                from operation import action_rules
+                self.operations=action_rules(folder)
+                self.operation_mode='imported'
+            else:
+                self.load_project_operations(folder,published)
         self.session=secrets.token_urlsafe(24)
         self.roots=roots
         return self.connection_info()
 
     def connection_info(self):
-        return dict(session=self.session,roots=self.roots,target=self.target,version=self.rev[0],allowed=list(self.rules),operations={k:v['mode'] for k,v in self.operations.items()},holds=[key for key,rule in self.rules.items() if rule.get('mode')=='hold' and rule.get('plcTimeoutVerified') is True],pulses=[key for key,rule in self.rules.items() if rule.get('mode')=='pulse' and rule.get('plcTimeoutVerified') is True])
+        return dict(session=self.session,roots=self.roots,target=self.target,version=self.rev[0],allowed=list(self.rules),operationMode=self.operation_mode,operations={k:v['mode'] for k,v in self.operations.items()},holds=[key for key,rule in self.rules.items() if rule.get('mode')=='hold' and rule.get('plcTimeoutVerified') is True],pulses=[key for key,rule in self.rules.items() if rule.get('mode')=='pulse' and rule.get('plcTimeoutVerified') is True])
+
+    def load_project_operations(self,folder,published=False):
+        from operation import pattern, project_rules
+        rules=project_rules(folder,published)
+        patterns={}
+        for path,rule in rules.items():
+            if '[]' in path:
+                matcher=re.compile(re.escape(path).replace(r'\[\]',r'\[-?\d+(?:,-?\d+)*\]'))
+                patterns.setdefault(pattern(path),[]).append((matcher,rule))
+        for path in list(self.holds):
+            self.end_hold(path)
+        self.operations=rules
+        self.operation_patterns=patterns
+        self.operation_mode='project'
     def canonical(self,path):
         full=path
         for head in sorted(re.findall(r'^\.?\w+\.\w+|^\.?\w+',path)+[path.split('.')[0]],key=len,reverse=True):
@@ -227,7 +249,11 @@ class Gateway:
         if path in self.rules:return self.rules[path]
         if self.operations:
             from operation import pattern
-            return self.operations.get(pattern(path))
+            if self.operation_mode=='imported':return self.operations.get(pattern(path))
+            normalized=path.lower().lstrip('.')
+            if normalized in self.operations:return self.operations[normalized]
+            for matcher,rule in self.operation_patterns.get(pattern(normalized),[]):
+                if matcher.fullmatch(normalized):return rule
         return None
 
     def write_one(self,path,value,*,pulse=False,toggle=False,hold=False):
@@ -238,9 +264,14 @@ class Gateway:
         if (pulse or hold) and ((not rule.get('managedRelease') and rule.get('plcTimeoutVerified') is not True) or rule['type']!='BOOL'):
             raise PermissionError('PLC-Timeout für Taster nicht bestätigt')
         sym=self.info(path)
-        if not sym or sym[5]&0x36 or sym[1].split('.')[-1].upper()!=rule['type'] or sym[0].lstrip('.').casefold()!=self.canonical(path).lstrip('.').casefold():
+        if not sym or sym[5]&0x36 or sym[0].lstrip('.').casefold()!=self.canonical(path).lstrip('.').casefold():
             raise PermissionError('Name, Rechte oder Typ weichen ab')
-        typ=rule['type']
+        typ=sym[1].split('.')[-1].upper()
+        expected=rule['type']
+        numeric=typ in FORMATS and typ!='BOOL'
+        if not (typ==expected or expected=='NUMBER' and numeric
+                or expected=='SCALAR' and (numeric or typ=='BOOL' or typ.startswith(('STRING','WSTRING')))):
+            raise PermissionError('ADS-Datentyp passt nicht zur Aktion')
         if toggle or pulse:
             if typ!='BOOL':raise ValueError('BOOL erwartet')
             current=self.read_many([path])['values'].get(path)
@@ -319,11 +350,11 @@ class Gateway:
         if self.version()!=self.rev:raise AdsError('Symbolversion geändert')
         return self.write_one(path,False,hold=True)
 
-    def call(self,op,obj,policy_dir=None):
+    def call(self,op,obj,policy_dir=None,*,published=False):
         with self.lock:
             try:
                 if op=='connect':
-                    result=self.connect(obj['net'],obj['port'],policy_dir,operate=obj.get('operate') is True)
+                    result=self.connect(obj['net'],obj['port'],policy_dir,operate=obj.get('operate') is True,published=published)
                     self.project_scope=policy_dir
                     if obj.get('includeTypes') is True:
                         from ads_types import upload
@@ -340,6 +371,9 @@ class Gateway:
                 if op=='close':
                     self.close()
                     return {}
+                if op=='refresh':
+                    if self.operation_mode=='project':self.load_project_operations(policy_dir or DATA)
+                    return self.connection_info()
                 if op=='read' and obj.get('notificationMs') is not None:
                     interval=obj['notificationMs']
                     paths=obj['paths']

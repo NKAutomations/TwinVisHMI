@@ -1,17 +1,109 @@
-"""Derive a project's operational write rules from the imported HMI actions."""
+"""Derive ADS write rules from HMI actions."""
 import csv
 import json
 import re
 from collections import defaultdict
 
 from ads import FORMATS
+from projects import document
 
 INPUT_KINDS={'Slider','SpinControl','ComboBoxInteger','Potentiometer360'}
 SWITCH_KINDS={'Button','Checkbox','RotarySwitch'}
 POSITION=re.compile(r'\[[^\[\]]+\]')
+SYMBOL=re.compile(r'[a-z_]\w*(?:\[(?:-?\d+(?:,-?\d+)*)?\])*(?:\.[a-z_]\w*(?:\[(?:-?\d+(?:,-?\d+)*)?\])*)*')
 
 def pattern(path):
     return POSITION.sub('[]',path).lower().lstrip('.')
+
+def project_rules(folder, published=False):
+    """Collect actions reachable on pages and through their frame bindings."""
+    doc=json.loads((folder/'published.json').read_bytes()) if published else document(folder)
+    pages={page['name']:page for page in doc['pages']}
+    catalog=json.loads((folder/'types.json').read_bytes())
+    constants={key.lower():value for key,value in catalog.get('constants',{}).items()}
+    candidates=defaultdict(list)
+    visited=set()
+
+    def resolve(expression,scope):
+        return re.sub(r'(?<![.\w])\w+',lambda m:scope.get(m[0].lower(),m[0]),str(expression or '').strip())
+
+    def root(expression):
+        match=re.match(r'[a-z_]\w*',str(expression or '').strip(),re.I)
+        return match[0].lower() if match else None
+
+    def add(expression,scope,inputs,rule):
+        if root(expression) in inputs:return
+        def bracket(match):
+            parts=[str(constants.get(v.strip().lower(),v.strip())) for v in match[0][1:-1].split(',')]
+            if any('!' in part for part in parts):return '[!]'
+            return '['+','.join(parts)+']' if all(re.fullmatch(r'-?\d+',v) for v in parts) else '[]'
+        path=POSITION.sub(bracket,resolve(expression,scope)).lower().lstrip('.')
+        if SYMBOL.fullmatch(path):candidates[path].append(rule)
+
+    def visit(page,scope,inputs,stack):
+        if page['name'] in stack or len(stack)>=10:return
+        key=(page['name'],tuple(sorted(scope.items())),frozenset(inputs))
+        if key in visited:return
+        visited.add(key)
+        stack=(*stack,page['name'])
+        for item in page['items']:
+            kind=item['kind']
+            if item.get('disabledWhen','').lower()=='true':continue
+            if kind in ('Frame','TabControl'):
+                frames=item.get('tabs') or [dict(target=target,args=item.get('args',{})) for target in item.get('targets',[])[:1]]
+                for frame in frames:
+                    child=pages.get(frame.get('target'))
+                    if child:
+                        bindings={name.lower():expr for name,expr in (frame.get('args') or {}).items()}
+                        bound={name:resolve(expr,scope) for name,expr in bindings.items()}
+                        child_inputs={name for name,expr in bindings.items() if root(expr) in inputs}
+                        for param in child.get('interface',[]):
+                            name=param['name'].lower()
+                            if not bound.get(name):bound[name]='!'
+                            if param['direction']=='INPUT':child_inputs.add(name)
+                        visit(child,bound,child_inputs,stack)
+            if kind=='Table' and item.get('indexMode')=='ADS':
+                start=item.get('start',1)
+                add(item.get('index'),scope,inputs,dict(type='NUMBER',mode='value',min=start,max=start+min(2000,item.get('count') or 8)-1))
+            event=item.get('event','Automatisch')
+            binding=item.get('bind')
+            rule=None
+            if kind in INPUT_KINDS:
+                rule=dict(type='NUMBER',mode='value',min=item.get('min'),max=item.get('max'))
+                if item.get('options'):
+                    rule['values']=[int(n) for n in item['options'] if str(n).lstrip('-').isdigit()]
+            elif event=='Tasten' or event=='Automatisch' and kind=='PushSwitch':
+                rule=dict(type='BOOL',mode='hold',maxHoldMs=750,managedRelease=True)
+            elif event=='Umschalten' or event=='Automatisch' and kind in SWITCH_KINDS:
+                rule=dict(type='BOOL',mode='value')
+            elif event in ('Eingabe','Wert setzen'):
+                rule=dict(type='SCALAR',mode='value',min=item.get('min'),max=item.get('max'))
+            if rule:add(binding,scope,inputs,rule)
+
+    for page in pages.values():
+        scope={param['name'].lower():'!' for param in page.get('interface',[])}
+        visit(page,scope,set(),())
+    return combine(candidates)
+
+def combine(candidates):
+    result={}
+    for path,rules in candidates.items():
+        types={r['type'] for r in rules}-{'SCALAR'}
+        modes={r['mode'] for r in rules}
+        if len(types)>1 or len(modes)!=1:continue
+        rule=dict(rules[0],type=next(iter(types),'SCALAR'))
+        if rule['type']!='BOOL' and any('min' in r for r in rules):
+            rule['min']=max(number(r.get('min'),float('-inf')) for r in rules)
+            rule['max']=min(number(r.get('max'),float('inf')) for r in rules)
+            if rule['min']>rule['max']:continue
+        choices=[set(r['values']) for r in rules if 'values' in r]
+        if choices:rule['values']=sorted(set.intersection(*choices))
+        result[path]=rule
+    return result
+
+def number(value,default):
+    try:return float(value)
+    except (ValueError,TypeError):return default
 
 def action_rules(folder):
     """Use the original bound controls and statically resolved frame contexts."""
@@ -45,26 +137,11 @@ def action_rules(folder):
                 elif typ.startswith(('STRING','WSTRING')):rule=dict(type=typ,mode='value')
             if rule and re.fullmatch(r'[a-z_]\w*(?:\[\])*(?:\.[a-z_]\w*(?:\[\])*)*',pattern(row['Ausdruck'])):
                 candidates[pattern(row['Ausdruck'])].append(rule)
-    result={}
-    for path,rules in candidates.items():
-        modes={(r['type'],r['mode']) for r in rules}
-        if len(modes)!=1:continue
-        rule=dict(rules[0])
-        if 'min' in rule:
-            rule['min']=max(r['min'] for r in rules)
-            rule['max']=min(r['max'] for r in rules)
-            if rule['min']>rule['max']:continue
-            choices=[set(r['values']) for r in rules if 'values' in r]
-            if choices:rule['values']=sorted(set.intersection(*choices))
-        result[path]=rule
-    return result
+    return combine(candidates)
 
 def bounds(element,actions):
     props=element.get('props',{})
     lo=actions.get('InputBoxMin') or (props.get('1404881523') if element['kind'] in {'Slider','Potentiometer360'} else None)
     hi=actions.get('InputBoxMax') or (props.get('3837067714') if element['kind'] in {'Slider','Potentiometer360'} else None)
-    def parse(value,default):
-        try:return float(value)
-        except (ValueError,TypeError):return default
-    return parse(lo,-1e20),parse(hi,1e20)
+    return number(lo,-1e20),number(hi,1e20)
 

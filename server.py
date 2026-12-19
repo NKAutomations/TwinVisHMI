@@ -37,7 +37,8 @@ class Studio(BaseHTTPRequestHandler):
         if self.__class__ is Studio and name=='/operation':
             settings=folder/'operation-target.json'
             target=json.loads(settings.read_bytes()).get('target') if settings.is_file() else None
-            return self.json(200,dict(enabled=ads.gateway.enable_writes,target=target))
+            imported=settings.is_file() or (folder/'Bindungen.csv').is_file()
+            return self.json(200,dict(enabled=ads.gateway.enable_writes,target=target,imported=imported))
         if self.__class__ is Studio and name=='/published.json':
             release=folder/'published.json'
             return self.respond(200,release.read_bytes()) if release.exists() else self.json(404,{'error':'Projekt noch nicht veröffentlicht'})
@@ -100,10 +101,11 @@ class Studio(BaseHTTPRequestHandler):
                         if session!=ads.gateway.session or folder!=getattr(ads.gateway,'project_scope',None):
                             return self.json(403,{'error':'ADS-Verbindung bitte erneut herstellen'})
                         net,port=ads.gateway.target.rsplit(':',1)
-                        projects.atomic(config,dict(net=net,port=int(port),operate=bool(ads.gateway.operations)))
+                        projects.atomic(config,dict(net=net,port=int(port),operate=bool(ads.gateway.operation_mode)))
                     elif config.is_file():
                         projects.atomic(config,{})
-                runtime.launch(self.server.server_port,project,folder/'runtime-browser')
+                if obj.get('browser') is not False:
+                    runtime.launch(self.server.server_port,project,folder/'runtime-browser')
                 return self.json(200,{})
             if name=='/runtime/connect':
                 if not (folder/'published.json').is_file():return self.json(404,{'error':'Projekt noch nicht veröffentlicht'})
@@ -113,9 +115,9 @@ class Studio(BaseHTTPRequestHandler):
                 with ads.gateway.lock:
                     if (ads.gateway.session and folder==getattr(ads.gateway,'project_scope',None)
                         and ads.gateway.target==f"{settings['net']}:{settings['port']}"
-                        and bool(ads.gateway.operations)==settings['operate']):
+                        and bool(ads.gateway.operation_mode)==settings['operate']):
                         return self.json(200,ads.gateway.connection_info())
-                    return self.json(200,ads.gateway.call('connect',settings,folder))
+                    return self.json(200,ads.gateway.call('connect',settings,folder,published=True))
             if name=='/media':
                 kind=obj.get('type')
                 raw=base64.b64decode(obj.get('base64',''),validate=True)

@@ -2,14 +2,66 @@
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TwinVis Studio</title><link rel="stylesheet" href="/style.css"></head>
 <body>
-<header><b><svg width="26" height="26" viewBox="0 0 26 26"><path d="M2 3h22L13 23z" fill="#6ee6cc"/><path d="M2 3h11v20z" fill="#52a4ff"/></svg>TwinVis <small>Studio</small></b><button id="projectButton" title="Projekte öffnen, erstellen und veröffentlichen">Projekte</button><div></div><button id="fullscreen" hidden>Vollbild</button>
+<header><b><svg width="26" height="26" viewBox="0 0 26 26"><path d="M2 3h22L13 23z" fill="#6ee6cc"/><path d="M2 3h11v20z" fill="#52a4ff"/></svg>TwinVis <small>Studio</small></b><button id="projectButton" title="Projektübersicht öffnen">Projektübersicht</button><div></div><button id="fullscreen" hidden>Vollbild</button>
 <button id="connection"><i></i><em>Simulation</em></button>
 <button id="versions" data-icon="clock" title="Projektversionen"></button>
 <button id="save" data-icon="save">Speichern</button><a href="/run" id="run" data-icon="play">Vorschau</a></header>
 <main>
-<section id="rail"><button id="pages" data-icon="pages" title="Seiten"></button><button id="tree" data-icon="tree" title="Targetbrowser"></button><button id="layers" data-icon="layers" title="Ebenen"></button><button id="tools" data-icon="tools" title="Werkzeuge"></button><div></div><button id="restore" data-icon="panels" title="Fenster zurücksetzen"></button></section>
+<section id="rail" aria-label="Arbeitsbereiche">
+<button id="projects" data-icon="projects" title="Projekte">Projekte</button>
+<button id="pages" data-icon="pages" title="Seiten">Seiten</button>
+<button id="tools" data-icon="tools" title="Werkzeuge">Werkzeuge</button>
+<button id="layers" data-icon="layers" title="Ebenen">Ebenen</button>
+<hr>
+<button id="adsPane" data-icon="plug" title="ADS">ADS</button>
+<button id="tree" data-icon="tree" title="Variablen">Variablen</button>
+<button id="types" data-icon="types" title="Datentypen">Datentypen</button>
+<hr>
+<button id="runtimePane" data-icon="play" title="Runtime">Runtime</button>
+<div></div><button id="restore" data-icon="panels" title="Fenster zurücksetzen">Ansicht</button>
+</section>
 <aside id="left"><nav><strong id="paneTitle">Seiten</strong><button id="new" data-icon="plus" title="Seite anlegen"></button><button id="closeLeft" data-icon="close" title="Fenster schließen"></button></nav>
-<section id="search"><input id="filter" type="search" placeholder="Seiten suchen …"></section><section id="list"></section></aside>
+<section id="search"><input id="filter" type="search" aria-label="Arbeitsbereich durchsuchen" placeholder="Seiten suchen …"></section><section id="list"></section>
+<section id="projectsPanel" class="sidebarPanel" hidden>
+<h3>Projekt öffnen</h3><section id="projectList"></section>
+<form id="newProjectForm" class="panelGroup"><label>Neues Projekt<input id="projectName" placeholder="Projektname" required maxlength="100"></label><button id="createProject" class="primary">Projekt erstellen</button></form>
+<p id="projectMessage" role="status"></p></section>
+<section id="adsPanePanel" class="sidebarPanel" hidden>
+<section id="adsSettings">
+<h3>SPS verbinden</h3>
+<label>Installierte ADS-Routen<select id="routeList"></select></label><button id="refreshRoutes">Routen aktualisieren</button>
+<details id="routeSetup"><summary>Route hinzufügen</summary>
+<label>Name<input id="routeName"></label><label>IPv4 oder Hostname<input id="routeHost"></label>
+<label>AMS-Net-ID<input id="routeNet" placeholder="1.2.3.4.1.1"></label>
+<div class="actions"><button id="routeManager">TwinCAT öffnen</button><button id="addRoute">Route anlegen</button></div>
+<p id="routeMessage" role="status"></p></details>
+<div class="pair"><label>AMS-Net-ID<input id="net" placeholder="1.2.3.4.1.1"></label><label>SPS-Port<input id="port" type="number" min="851" max="899" value="851"></label></div>
+<label id="operationOption" hidden><input type="checkbox" id="operate" aria-describedby="operationHint"> <span>Schreiben für dieses Projekt aktivieren</span></label>
+<p id="operationHint" class="fieldHint">Bedienelemente mit einer Variablenbindung dürfen SPS-Werte ändern.</p>
+<div class="actions"><button id="connect" class="primary">Nur lesend verbinden</button><button id="disconnect">Trennen</button></div>
+<p id="message" role="status">Simulation aktiv. Es besteht keine Verbindung zur SPS.</p>
+<button id="browseVariables" hidden>Variablen öffnen</button>
+<details class="panelGroup"><summary>Aktualisierung</summary>
+<label>Verfahren<select id="updateMode"><option value="fixed">Festes Intervall</option><option value="notification">ADS Notifications</option></select></label><label>Intervall in ms<input id="updateMs" type="number" min="100" max="2000" step="50" value="300"></label>
+<p id="updateStatus" role="status"></p></details>
+<section id="watch"></section>
+</section></section>
+<section id="typesPanel" class="sidebarPanel" hidden>
+<h3>Datentypen für Frames</h3>
+<p class="fieldHint">Importierte und eigene DUTs stehen in jeder Seitenschnittstelle dieses Projekts zur Auswahl.</p>
+<button id="newDut" class="primary">DUTs ansehen und erstellen</button>
+<div class="dut-tools"><label>DUT-Dateien importieren<input id="dutFiles" type="file" accept=".TcDUT,.dut,.st" multiple></label>
+<label>DUT-Ordner importieren<input id="dutFolder" type="file" webkitdirectory multiple></label></div>
+<div class="panelGroup"><h3>Offline-Variablen</h3><label>TwinCAT-Variablenkatalog (TMC)<input id="importTypes" type="file" accept=".tmc,.xml"></label></div>
+<p id="typeMessage" role="status"></p></section>
+<section id="runtimePanePanel" class="sidebarPanel" hidden>
+<h3>HMI veröffentlichen</h3>
+<p class="fieldHint">Die Runtime öffnet die zuletzt veröffentlichte Version. Die aktive ADS-Verbindung und ihr Bedienmodus werden beim Start übernommen.</p>
+<label>Startseite<select id="startPage"></select></label>
+<button id="publish" class="primary">Veröffentlichen</button>
+<p id="runtimeMessage" role="status"></p>
+<div class="panelGroup"><button id="launchRuntime">Im Vollbild starten</button><button id="openPublished">Im Browser öffnen</button></div></section>
+</aside>
 <div id="splitLeft" class="split"></div>
 <article>
 <nav id="bar"><button id="undo" data-icon="undo" title="Rückgängig · Strg+Z"></button><button id="redo" data-icon="redo" title="Wiederholen · Strg+Y"></button><hr>
@@ -24,26 +76,7 @@
 <div id="splitRight" class="split"></div>
 <aside id="right"><nav id="grip"><strong>Eigenschaften</strong><button id="float" data-icon="float" title="Fenster lösen oder andocken"></button><button id="closeRight" data-icon="close" title="Fenster schließen"></button></nav><div id="propBar"><input id="propSearch" type="search" placeholder="Eigenschaft suchen …"><button id="fold" title="Alle Gruppen auf- oder zuklappen">↕</button></div><section id="inspector"></section></aside>
 </main>
-<dialog id="adsDialog"><form method="dialog"><nav><strong>TwinCAT ADS</strong><button data-icon="close" title="Schließen"></button></nav></form>
-<label>Installierte ADS-Routen<select id="routeList"></select></label><button id="refreshRoutes">Routen aktualisieren</button>
-<details id="routeSetup"><summary>Route hinzufügen</summary>
-<label>Name<input id="routeName"></label><label>IPv4 oder Hostname<input id="routeHost"></label>
-<label>AMS-Net-ID<input id="routeNet" placeholder="1.2.3.4.1.1"></label>
-<div class="actions"><button id="routeManager">TwinCAT öffnen</button><button id="addRoute">Route anlegen</button></div>
-<p id="routeMessage" role="status"></p></details>
-<div class="pair"><label>AMS-Net-ID<input id="net" placeholder="AMS-Net-ID"></label><label>SPS-Port<input id="port" type="number" min="851" max="899" value="851"></label></div>
-<label id="operationOption" hidden><input type="checkbox" id="operate"> Originalbedienung für diese Verbindung aktivieren</label><p id="message">Simulation aktiv</p>
-<div class="pair"><label>ADS-Aktualisierung<select id="updateMode"><option value="fixed">Festes Intervall</option><option value="notification">ADS Notifications</option></select></label><label>Intervall in ms<input id="updateMs" type="number" min="100" max="2000" step="50" value="300"></label></div>
-<p id="updateStatus" role="status"></p><section id="watch"></section><div class="actions"><button id="disconnect">Trennen</button><button id="connect" class="primary">Live-Lesen aktivieren</button></div></dialog>
-<dialog id="projectsDialog"><form method="dialog"><nav><strong>HMI-Projekte</strong><button data-icon="close" title="Schließen"></button></nav></form>
-<section id="projectList"></section>
-<div class="actions"><input id="projectName" aria-label="Projektname" placeholder="Name für neues Projekt"><button id="createProject" class="primary">Erstellen</button></div>
-<label>Variablenkatalog importieren<input id="importTypes" type="file" accept=".tmc,.xml"></label>
-<div class="dut-tools"><label>DUT-Dateien<input id="dutFiles" type="file" accept=".TcDUT,.dut,.st" multiple></label>
-<label>DUT-Ordner<input id="dutFolder" type="file" webkitdirectory multiple></label><button id="newDut">DUT-Katalog öffnen</button></div>
-<label>Startseite der veröffentlichten HMI<select id="startPage"></select></label>
-<div class="actions"><button id="publish" class="primary">Veröffentlichen</button><a id="openPublished" target="_blank">Runtime im Browser</a><button id="launchRuntime">Runtime im Vollbild</button></div>
-<p id="projectMessage" role="status"></p></dialog>
+<dialog id="adsDialog"><form method="dialog"><nav><strong>TwinCAT ADS</strong><button data-icon="close" title="Schließen"></button></nav></form></dialog>
 <dialog id="interfaceDialog"><form method="dialog"><nav><strong id="interfaceTitle">Seitenschnittstelle</strong><button data-icon="close" title="Schließen"></button></nav></form>
 <p>Lege hier fest, welche Variablen der Frame braucht. Beim Einfügen dieser Seite verbindest du die Parameter mit den passenden SPS-Variablen.</p>
 <div id="interfaceRows"></div><datalist id="parameterTypes"></datalist>

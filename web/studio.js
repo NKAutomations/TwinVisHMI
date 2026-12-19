@@ -38,6 +38,9 @@ let page=pages.find(p=>p.name===decodeURIComponent(location.hash.slice(1)))||pag
 let revision=changes.revision||0,selected,target=false,bindKey='bind',scale
 for(let n=1;n<=12;n++)values.set('GVL_Visu.fbVisuPage['+n+'].Q_stVisuPageButton.sText','Demo '+n)
 const icons={
+ projects:'M3 6h7l2 2h9v12H3z M5 6V3h8l2 3h4v2',
+ types:'M12 2l9 5v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10',
+ plug:'M8 3v5m8-5v5M6 8h12v3a6 6 0 01-6 6 6 6 0 01-6-6z M12 17v4',
  pages:'M5 3h10l4 4v14H5z M14 3v6h5 M8 13h8 M8 17h6',
  tree:'M3 3h7v5H3z M14 10h7v5h-7z M14 18h7v4h-7z M6 8v12h8 M6 12h8',
  layers:'M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5',
@@ -57,17 +60,19 @@ function icon(b,k){
  if(b.title)b.setAttribute('aria-label',b.title)
 }
 document.querySelectorAll('[data-icon]').forEach(b=>icon(b,b.dataset.icon))
-const body=document.body,desk=$('desk'),canvas=$('canvas'),redos=[],selection=new Set(),tabs=[],offline=db.roots
+const body=document.body,desk=$('desk'),canvas=$('canvas'),redos=[],selection=new Set(),tabs=[]
+let offline=db.roots
 const kinds={Label:'Text',Rectangle:'Rechteck',Button:'Schaltfläche',Checkbox:'Kontrollkästchen',Table:'Tabelle',Frame:'Frame',Ellipse:'Ellipse',Textfield:'Textfeld',Slider:'Schieberegler',PushSwitch:'Taster',SpinControl:'Zahleneingabe',GroupBox:'Gruppe',Image:'Bild',Line:'Linie',ComboBoxInteger:'Auswahlliste',Meter360:'Messgerät'}
 let pane='pages',manual=null,dragging=false,clipboard=[],dirty=false,space=false,live=null,watchPath='',liveValues=new Map(),bindObj=null
 const saved=JSON.parse(localStorage.getItem('twinvis.layout')||'{}')
-const layout=Object.assign({left:218,right:264,hideLeft:innerWidth<850,hideRight:innerWidth<700,floating:false},saved)
+const layout=Object.assign({left:280,right:264,hideLeft:innerWidth<850,hideRight:innerWidth<700,floating:false},saved)
 function arrange(){
  if(preview)return
  body.classList.toggle('noLeft',layout.hideLeft);body.classList.toggle('noRight',layout.hideRight);body.classList.toggle('floating',layout.floating)
  body.style.setProperty('--left',Math.min(layout.left,innerWidth*.4)+'px')
  body.style.setProperty('--right',Math.min(layout.right,innerWidth*.4)+'px')
  $('dock').classList.toggle('active',!layout.hideRight)
+ for(const button of $('rail').querySelectorAll('button:not(#restore)'))button.setAttribute('aria-expanded',String(button.id===pane&&!layout.hideLeft))
  localStorage.setItem('twinvis.layout',JSON.stringify(layout))
 }
 function drag(e,move,done=()=>{}){
@@ -91,7 +96,7 @@ $('grip').onpointerdown=e=>{
  drag(e,(x,y)=>Object.assign($('right').style,{left:Math.max(0,Math.min(innerWidth-b.width,b.left+x))+'px',top:Math.max(0,Math.min(innerHeight-48,b.top+y))+'px'}))
 }
 $('float').onclick=()=>{layout.floating=!layout.floating;$('right').removeAttribute('style');arrange()}
-$('restore').onclick=()=>{Object.assign(layout,{left:218,right:264,hideLeft:false,hideRight:false,floating:false});$('right').removeAttribute('style');arrange();fit()}
+$('restore').onclick=()=>{Object.assign(layout,{left:280,right:264,hideLeft:false,hideRight:false,floating:false});$('right').removeAttribute('style');arrange();fit()}
 $('dock').onclick=()=>{layout.hideRight=!layout.hideRight;arrange()}
 $('focus').onclick=()=>{layout.hideLeft=layout.hideRight=!(layout.hideLeft&&layout.hideRight);arrange()}
 function refreshTabs(){
@@ -166,14 +171,29 @@ $('versions').onclick=async()=>{
  dialog.showModal()
 }
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}})
-$('save').onclick=async()=>{
+let saving
+async function saveProject(){
+ if(saving)return saving
  $('save').disabled=true
- try{
- const r=await fetch(url('/changes.json'),{method:'POST',body:JSON.stringify({revision:revision+1,pages,merged})})
- if(r.ok){revision++;dirty=false;merged=false;status('Gespeichert · Version '+revision)}
- else status(r.status===409?'Versionskonflikt · Speichern abgebrochen':'Speichern fehlgeschlagen')
- }catch{status('Server nicht erreichbar')}finally{$('save').disabled=false}
+ saving=(async()=>{
+  try{
+   const snapshot=JSON.stringify({revision:revision+1,pages,merged})
+   const response=await fetch(url('/changes.json'),{method:'POST',body:snapshot})
+   if(!response.ok)throw Error(response.status===409?'Versionskonflikt · Speichern abgebrochen':'Speichern fehlgeschlagen')
+   dirty=snapshot!==JSON.stringify({revision:revision+1,pages,merged})
+   revision++;merged=false;status('Gespeichert · Version '+revision)
+   if(live?.operationMode==='project'){
+    try{
+     const refreshed=await api('refresh')
+     if(refreshed.session===live?.session){Object.assign(live,refreshed);rememberConnection();indicator();draw()}
+    }catch(error){status('Gespeichert. ADS-Freigaben konnten nicht aktualisiert werden: '+error.message)}
+   }
+   return true
+  }catch(error){status(error.message);return false}
+ })()
+ try{return await saving}finally{saving=null;$('save').disabled=false}
 }
+$('save').onclick=saveProject
 if(preview){
  document.body.className=production?'preview production':kiosk?'preview kiosk':'preview';
  $('fullscreen').hidden=false
@@ -195,22 +215,33 @@ function add(kind,x,y){
  snapshot()
  const w=Math.min(page.w,kind==='Table'?420:220),h=Math.min(page.h,kind==='Table'?300:60)
  const i={id:crypto.randomUUID(),kind,x:x??Math.round((page.w-w)/2),y:y??Math.round((page.h-h)/2),w,h,text:['Table','Frame','Image'].includes(kind)?'':kinds[kind],bind:'',size:18,targets:[],args:{},start:1,count:8,index:''}
+ if(kind==='Button'||kind==='Checkbox')i.event='Umschalten'
  page.items.push(i);select(i);draw()
 }
 for(const [k,v] of Object.entries(kinds))el($('tool'),'option',v).value=k
 $('add').onclick=()=>add($('tool').value)
 const rootList=$('list')
-for(const k of ['pages','tree','layers','tools'])$(k).onclick=()=>{
- if(!layout.hideLeft&&pane===k&&k!=='tree'){layout.hideLeft=true;arrange();return}
- pane=k;target=k==='tree';layout.hideLeft=false;arrange();$('filter').value='';list()
+const paneLabels={projects:'Projekte',pages:'Seiten',tools:'Werkzeuge',layers:'Ebenen',adsPane:'ADS-Verbindung',tree:'Variablen',types:'Datentypen',runtimePane:'Runtime'}
+const settingsPanes=['projects','adsPane','types','runtimePane']
+function showPane(k,toggle=false){
+ if(toggle&&!layout.hideLeft&&pane===k){layout.hideLeft=true;arrange();return}
+ if(pane!==k)$('filter').value=''
+ pane=k;target=k==='tree';layout.hideLeft=false;arrange();list()
+ if(k==='projects')void loadProjects()
+ if(k==='adsPane'){indicator();monitor();void loadRoutes();void loadOperation()}
+ if(k==='runtimePane'){renderReleasePicker();void loadRelease()}
 }
+for(const k of Object.keys(paneLabels))$(k).onclick=()=>showPane(k,true)
 function list(){
  if(preview)return
  const root=rootList,q=$('filter').value.toLowerCase();root.replaceChildren()
- const labels={pages:'Seiten',tree:'Targetbrowser',layers:'Ebenen',tools:'Werkzeuge'}
- for(const k of Object.keys(labels))$(k).classList.toggle('active',pane===k)
- $('new').hidden=pane!=='pages';$('paneTitle').textContent=labels[pane]
- $('filter').placeholder=target?'Variable oder Typ …':labels[pane]+' suchen …'
+ for(const k of Object.keys(paneLabels))$(k).classList.toggle('active',pane===k)
+ for(const k of settingsPanes)$(k+'Panel').hidden=pane!==k
+ const settings=settingsPanes.includes(pane)
+ $('search').hidden=root.hidden=settings
+ $('new').hidden=pane!=='pages';$('paneTitle').textContent=paneLabels[pane]
+ $('filter').placeholder=target?'Variable oder Typ …':paneLabels[pane]+' suchen …'
+ if(settings)return
  function item(name,f,active,k){
  const b=btn(root,'',f,active?'active':'');icon(b,k);el(b,'span',name);b.title=name;return b
  }
@@ -231,6 +262,10 @@ function list(){
  for(const [k,v] of Object.entries(kinds))if((v+k).toLowerCase().includes(q)){
  const b=item(v,()=>add(k),false,'plus');b.draggable=true;b.ondragstart=e=>e.dataTransfer.setData('text/twinvis',k)
  }return
+ }
+ if(!live&&!db.roots.length){
+  el(root,'p','Verbinde eine SPS, um den Variablenbaum zu laden.','fieldHint')
+  btn(root,'ADS-Verbindung öffnen',()=>showPane('adsPane'))
  }
  el(root,'div',(live?'ADS · ':'TMC · ')+db.roots.length+' Symbole'+(live?.catalog?' · '+live.catalog.count+' Online-Typen':''),'group')
 
@@ -264,7 +299,7 @@ function choose(k){
  watchPath=k
  if(!selected){
  status(k+' · '+(live?'ADS beobachten':'Zuerst ein Element auswählen'))
- if(live){monitor();dialog.showModal()}
+ if(live)showPane('adsPane')
  return
  }
  snapshot();(bindObj||selected)[bindKey]=k;draw();inspect();status(k)
@@ -420,7 +455,7 @@ function resolve(path,args){
 const labels=['Erdgeschoss','Obergeschoss','Taster','Jalousien','Dimmer','Relais','Heizung','Aktoren','Funktionen','Smart','Parameter']
 values.set('GVL_Visu.iAktrSelectRelais',1)
 for(const p of pages)for(const i of p.items){
- if(i.index)values.set(i.index,i.start??1)
+ if(i.index&&i.indexMode!=='ADS')values.set(i.index,i.start??1)
  if(/Ausblenden$/i.test(i.hidden))values.set(i.hidden,true)
 }
 
@@ -439,11 +474,14 @@ async function api(op,payload={}){
 function indicator(){
  const b=$('connection')
  b.classList.toggle('online',!!live&&!liveFailure);b.classList.toggle('error',!!liveFailure)
- b.querySelector('em').textContent=liveFailure?'ADS · Fehler':live?'ADS · '+(Object.keys(live.operations||{}).length?'Bedienbetrieb':live.allowed.length?'Freigaben':'Lesen'):'Simulation'
+ b.querySelector('em').textContent=liveFailure?'ADS · Fehler':live?'ADS · '+(live.operationMode?'Lesen & Schreiben':live.allowed.length?'Freigaben':'Lesen'):'Simulation'
  $('disconnect').disabled=!live;$('connect').disabled=!!live&&!liveFailure
- $('connect').textContent=$('operate').checked?'Bedienbetrieb verbinden':'Live-Lesen aktivieren'
+ $('connect').textContent=$('operate').checked?'Lesen & Schreiben verbinden':'Nur lesend verbinden'
  $('net').disabled=$('port').disabled=!!live&&!liveFailure
- if(live)$('message').textContent=live.target+' · Version '+live.version+' · '+live.roots.length+' Symbole · '+live.allowed.length+' einzelne Schreibfreigaben · '+Object.keys(live.operations||{}).length+' importierte Bedienpfade'+(live.catalog?' · '+live.catalog.count+' Online-Typen':live.catalogError?' · Online-Typkatalog nicht verfügbar':'')
+ $('operate').disabled=!!live&&!liveFailure
+ $('adsPane').classList.toggle('connected',!!live&&!liveFailure)
+ $('browseVariables').hidden=!live||!!liveFailure
+ if(live)$('message').textContent=live.target+' · '+live.roots.length+' Symbole'+(live.operationMode?' · '+Object.keys(live.operations||{}).length+' schreibbare Projektbindungen':'')+(live.catalog?' · '+live.catalog.count+' Online-Typen':live.catalogError?' · Online-Typkatalog nicht verfügbar':'')
  if(liveFailure)$('message').textContent=liveFailure
 }
 function monitor(){
@@ -481,18 +519,25 @@ function monitor(){
 $('connection').onclick=()=>{
  if(!offline)return
  if(selected?.bind)watchPath=resolve(selected.bind,page.previewArgs||{})
- indicator();monitor();dialog.showModal();loadRoutes();loadOperation()
+ if(!preview){showPane('adsPane');return}
+ dialog.append($('adsSettings'));indicator();monitor();dialog.showModal();loadRoutes();loadOperation()
+}
+$('browseVariables').onclick=()=>showPane('tree')
+function rememberConnection(){
+ const {session,allowed,pulses,holds,operations,operationMode,target,version}=live
+ sessionStorage.setItem(adsKey,JSON.stringify({session,allowed,pulses,holds,operations,operationMode,target,version}))
 }
 $('connect').onclick=async()=>{
  if(liveFailure){live=null;liveValues.clear();liveToken++;sessionStorage.removeItem(adsKey)}
  $('connect').disabled=true;$('message').textContent='Router und Symboltabelle werden geprüft …'
  try{
+ if(!preview&&$('operate').checked&&dirty&&(!await saveProject()||dirty))throw Error('Bitte den Entwurf speichern und erneut verbinden.')
  const net=$('net').value.trim(),port=Number($('port').value)
  const found=await api('connect',{net,port,operate:$('operate').checked,includeTypes:!preview})
  live=found;liveFailure='';liveToken++;lastData=Date.now();db.roots=found.roots;rebuildTypes()
  localStorage.setItem(targetKey,JSON.stringify({net,port}))
- sessionStorage.setItem(adsKey,JSON.stringify({session:live.session,allowed:live.allowed,pulses:live.pulses,holds:live.holds,operations:live.operations,target:live.target,version:live.version}))
- if(!preview)$('tree').click()
+ rememberConnection()
+ list()
  draw();monitor()
  void poll()
  }catch(e){liveFailure=e.message}
@@ -511,7 +556,7 @@ if(db.readonly){
  live={target:'Tablet',allowed:[],roots:[],version:'–'}
  lastData=Date.now()
 }
-if(preview&&(draft||published)&&offline&&sessionStorage.getItem(adsKey)){
+if(!production&&preview&&(draft||published)&&offline&&sessionStorage.getItem(adsKey)){
  live={...JSON.parse(sessionStorage.getItem(adsKey)),roots:offline}
  lastData=Date.now()
 }
@@ -529,26 +574,55 @@ function valueAt(key){
 }
 function localSet(key,value){localPaths.add(key);values.set(key,value)}
 const pendingWrites=new Set()
+const operationMatchers=new WeakMap()
+function writeMode(path){
+ const rules=live.operations
+ if(!rules)return
+ const normalized=path.replace(/^\./,'').toLowerCase()
+ const shape=normalized.replace(/\[[^\[\]]+\]/g,'[]')
+ if(live.operationMode!=='project')return rules[shape]
+ if(rules[normalized])return rules[normalized]
+ if(!operationMatchers.has(rules)){
+  const grouped=new Map()
+  for(const [key,mode] of Object.entries(rules)){
+   if(!key.includes('[]'))continue
+   const group=key.replace(/\[[^\[\]]+\]/g,'[]')
+   const source=key.replace(/[.\[\]]/g,'\\$&').replaceAll('\\[\\]','\\[-?\\d+(?:,-?\\d+)*\\]')
+   if(!grouped.has(group))grouped.set(group,[])
+   grouped.get(group).push([new RegExp('^'+source+'$'),mode])
+  }
+  operationMatchers.set(rules,grouped)
+ }
+ return operationMatchers.get(rules).get(shape)?.find(([matcher])=>matcher.test(normalized))?.[1]
+}
 function canWrite(key,operation='write'){
  if(!live)return true
  if(liveFailure)return false
- const pattern=key.replace(/\[[^\[\]]+\]/g,'[]').replace(/^\./,'').toLowerCase()
- const imported=live.operations?.[pattern]
+ const mode=writeMode(key)
  const pulse=live.pulses?.includes(key)
- const hold=live.holds?.includes(key)||imported==='hold'
+ const hold=live.holds?.includes(key)||mode==='hold'
  if(operation==='press')return !!hold
  if(operation==='pulse')return !!pulse
- return !pulse&&!hold&&(imported==='value'||live.allowed.includes(key))
+ return !pulse&&!hold&&(mode==='value'||live.allowed.includes(key))
+}
+let writeNoticeTimer
+function writeNotice(message){
+ status(message)
+ if(!production)return
+ const notice=desk.querySelector('.write-notice')||el(desk,'div','','write-notice')
+ notice.setAttribute('role','alert')
+ notice.textContent=message
+ clearTimeout(writeNoticeTimer);writeNoticeTimer=setTimeout(()=>notice.remove(),4500)
 }
 async function submitValue(key,val,operation='write'){
  if(!live){
-  if(production)return
+  if(production){writeNotice('Keine ADS-Verbindung für diese HMI');return}
   const value=operation==='toggle'?!valueAt(key):val
   values.set(key,value);draw();status(key+' = '+value+' · simuliert')
   return
  }
  if(!canWrite(key,operation)||Date.now()-lastData>4000){
-  status('Keine Schreibfreigabe · '+key)
+  writeNotice(Date.now()-lastData>4000?'Keine aktuellen ADS-Daten':'Keine ADS-Schreibfreigabe für '+key)
   return
  }
  if(pendingWrites.has(key))return
@@ -559,9 +633,10 @@ async function submitValue(key,val,operation='write'){
   if(live!==target)return
   if(result.value!==undefined&&result.value!==null)liveValues.set(key,result.value)
   draw()
-  status(result.verified?'ADS · Rücklesen bestätigt · '+key:'ADS · Rücklesewert weicht ab · '+key)
+  if(result.verified)status('ADS · Rücklesen bestätigt · '+key)
+  else writeNotice('ADS · Rücklesewert weicht ab · '+key)
   return result
- }catch(error){status('ADS · '+error.message+' · '+key)}
+ }catch(error){writeNotice('ADS · '+error.message+' · '+key)}
  finally{pendingWrites.delete(key)}
 }
 const updateKey='twinvis.updates.'+project
@@ -619,10 +694,9 @@ async function poll(){
  if(token!==liveToken||generation!==pollGeneration)return
  const changed=next.size!==liveValues.size||[...next].some(([k,v])=>v!==liveValues.get(k))
  liveValues=next;lastData=Date.now()
- $('updateStatus').textContent=notification?subscribed+' Notifications · '+(fallback+paths.length-initial.length)+' zyklisch':config.ms+' ms · festes Intervall'
+ $('updateStatus').textContent=(notification?subscribed+' Notifications · '+(fallback+paths.length-initial.length)+' zyklisch':config.ms+' ms · festes Intervall')+' · '+next.size+' von '+paths.length+' Werten gelesen'
  if($('watched'))$('watched').textContent=String(next.get(watchPath)??'Kein Skalar oder Symbol fehlt')
  if(changed&&!desk.querySelector('input:focus,select:focus'))draw()
- if(!dirty&&!preview)status('ADS · '+live.target+' · '+next.size+' von '+paths.length+' Werten gelesen')
  }catch(e){
  if(token!==liveToken||generation!==pollGeneration)return
  liveFailure=e.message;liveValues.clear();indicator();draw();status('ADS getrennt · '+liveFailure)
@@ -663,35 +737,41 @@ function condition(expr,args){
 function hidden(i,args){return condition(i.hidden,args)}
 function table(box,i,key,args,p){
  const index=resolve(i.index,args)
+ const adsIndex=live&&i.indexMode==='ADS'
+ const selectedIndex=index?(adsIndex?valueAt(index):values.get(index)??i.start??1):undefined
  const templates=p.items.filter(t=>t.tableOwner===i.id)
  let cols=i.columns?i.columns.split(',').map(s=>s.trim()).filter(Boolean):[...new Set(Object.values(i.props||{}).filter(x=>x.startsWith(i.bind+'[INDEX].')).map(x=>x.split('[INDEX].')[1]).filter(x=>/^\w+$/.test(x)))]
- const titles={sName:'Name',sState:'Status',bStatusError:'Fehler',bStatusEin:'Ein',sParamName:'Parameter',bStatusFahre:'Fahrt',iStatusZeitwegProz:'Pos. %',lrActTemp:'Ist °C',lrActHumi:'rF %',iStatusDimm:'Dimmung',bBewegungErkannt:'Bewegung',bStatusBoost:'Boost',sText:'Meldung',sZeitstempel:'Zeit',sBereich:'Bereich',sMeldTxt:'Meldung',bParam_Bool:'Bool',tParam_Time:'Zeit',iParam_Int:'Int',lrParam_Lreal:'Real',diParam_Dint:'Dint',lrUniStatus1:'Wert 1',bUniStatus1:'Status 1'}
+ const titles={sName:'Name',sState:'Status',bStatusError:'Fehler',bStatusEin:'Ein',sParamName:'Parameter',bStatusFahre:'Fahrt',iStatusZeitwegProz:'Pos. %',lrActTemp:'Ist °C',lrActHumi:'rF %',iStatusDimm:'Dimmung',bBewegungErkannt:'Bewegung',bFreigabeBewegung:'Freigabe',bBewegungTempOff:'Beweg. aus',bStatusBoost:'Boost',sText:'Meldung',sZeitstempel:'Zeit',sBereich:'Bereich',sMeldTxt:'Meldung',bParam_Bool:'Bool',tParam_Time:'Zeit',iParam_Int:'Int',lrParam_Lreal:'Real',diParam_Dint:'Dint',lrUniStatus1:'Wert 1',bUniStatus1:'Status 1'}
+ const relay=/^\.?stLEDRelaisStatus$/i.test(i.bind)
  if(!i.columns){
- if(i.index&&i.knownBounds){
+ if(relay)cols=['sState','bStatusError','bStatusEin','bBewegungErkannt','bFreigabeBewegung','bBewegungTempOff'].filter(n=>cols.includes(n))
+ else if(i.index&&i.knownBounds){
  cols=['sName','sState','bStatusFahre','iStatusZeitwegProz','bStatusEin','iStatusDimm','lrActTemp','lrActHumi','lrUniStatus1','bUniStatus1','bStatusError'].filter(n=>n==='sName'||cols.includes(n))
  }else if(i.bind.endsWith('.arrLog'))cols=['sText']
  else cols=cols.filter(v=>!['nColor','dwFarbe','dwTextColor','dwBackgroundColor'].includes(v))
  }
- const width='2.5em '+(cols.length?cols.map(c=>['sName','sParamName','sMeldTxt','sText'].includes(c)?'minmax(0,3fr)':c==='sState'?'minmax(0,2fr)':'minmax(0,1fr)').join(' '):'1fr')
+ const width='2.1em '+(cols.length?cols.map(c=>['sName','sParamName','sMeldTxt','sText'].includes(c)?'minmax(0,3fr)':c==='sState'?(relay?'minmax(0,4fr)':'minmax(0,2fr)'):'minmax(0,1fr)').join(' '):'1fr')
  if(i.index)box.classList.add('actorTable')
+ if(relay)box.classList.add('relayTable')
  if(cols.length){
  const head=el(box,'div','','cols')
  head.style.gridTemplateColumns=width
- for(const col of ['#',...cols])el(head,'span',titles[col]||col).title=col
+ const short={bBewegungErkannt:'Beweg.',bBewegungTempOff:'Bew. aus'}
+ for(const col of ['#',...cols])el(head,'span',relay&&short[col]||titles[col]||col).title=titles[col]||col
  }
  const rows=[]
  for(let r=0;r<Math.min(2000,i.count||8);r++){
  const n=(i.start??1)+r
  const row=btn(box,'',async()=>{
  if(preview&&index){
- if(live&&i.indexMode==='ADS'){
+ if(adsIndex){
   if(readOnlyPath(i.index,args))return
   const result=await submitValue(index,n)
   if(!result?.verified)return
+ }else localSet(index,n)
+ draw();status(index+' = '+n+(adsIndex?' · ADS':live?' · lokale Auswahl':' · simuliert'))
  }
- localSet(index,n);draw();status(index+' = '+n+(live?' · lokale Auswahl':' · simuliert'))
- }
- },values.get(index)===n?'active':'')
+ },selectedIndex===n?'active':'')
  const names=cols.map(c=>key+'['+n+'].'+c)
  if(!cols.length)names.push(key+'['+n+']')
  row.style.gridTemplateColumns=width;row.title=names.join('\n')
@@ -713,9 +793,22 @@ function table(box,i,key,args,p){
  const first=Math.max(0,Math.floor(box.scrollTop/(rows[0]?.[0].offsetHeight||25))-1)
  for(const [row,names] of rows.slice(first,first+50))names.forEach((name,j)=>{
  let v=valueAt(name)
- if(!live&&name.endsWith('.sName'))v??=db.labels?.[name.slice(0,-6)]
+ if(!live&&(name.endsWith('.sName')||relay&&name.endsWith('.sState')))v??=db.labels?.[name.slice(0,name.lastIndexOf('.'))]
  if(typeof v==='number'&&!Number.isInteger(v))v=v.toFixed(2)
- row.children[1+j].textContent=v===true?'●':v===false?'○':String(v??(cols.length?'—':name))
+ const cell=row.children[1+j],column=cols[j]
+ if(typeof v==='boolean'&&!cell.classList.contains('editable')){
+  const alert=/error|alarm|fehler|störung|tempoff/i.test(column||'')
+  const power=/^(?:bStatusEin|Running|Enabled)$/i.test(column||'')
+  cell.classList.add('stateCell')
+  cell.dataset.state=v?(alert?'alert':'on'):'off'
+  cell.textContent=power?(v?'Ein':'Aus'):v?'✓':'–'
+  cell.title=(titles[column]||column||name)+' · '+(v?'aktiv':'inaktiv')
+ }else{
+  cell.classList.remove('stateCell')
+  delete cell.dataset.state
+  cell.textContent=v===true?'●':v===false?'○':String(v??(cols.length?'—':name))
+  if(!cell.classList.contains('editable'))cell.title=v==null?'Kein Wert · '+name:String(v)
+ }
  })
  }
  visible();box.onscroll=visible
@@ -797,7 +890,12 @@ function interaction(box,i,key,args,parentPage){
  if(readOnlyPath(i.command||i.bind,args)&&!i.localActions?.length&&!action(i,'Assign33')&&i.event!=='Seite öffnen')return
  const dest=pages.find(p=>p.name===(i.event==='Seite öffnen'?i.destination:action(i,'Assign33')))
  if(i.event==='Keine'||condition(i.disabledWhen,args))return
- if(i.event==='Wert setzen'&&key){box.onclick=()=>submitValue(key,/^true|false$/i.test(i.setValue)?i.setValue.toLowerCase()==='true':isNaN(Number(i.setValue))?i.setValue:Number(i.setValue));return}
+ if(i.event==='Wert setzen'&&key){box.onclick=()=>{
+  const input=String(i.setValue??'')
+  const current=valueAt(key)
+  const val=typeof current==='string'?input:/^(?:true|false)$/i.test(input)?input.toLowerCase()==='true':input.trim()&&Number.isFinite(Number(input))?Number(input):input
+  void submitValue(key,val)
+ };return}
  if(i.event==='Umschalten'&&key){box.onclick=()=>submitValue(key,null,'toggle');return}
  if(i.event==='Tasten'&&key){tapInteraction(box,key);return}
  if(i.localActions?.length){
@@ -817,7 +915,7 @@ function interaction(box,i,key,args,parentPage){
  box.onclick=()=>submitValue(command,null,'toggle')
  return
  }
- const input=i.event==='Eingabe'?'Numpad':action(i,'InputType')
+ const input=i.event==='Eingabe'?'Eingabe':action(i,'InputType')
  const variable=resolve(action(i,'InputBoxVariable'),args)||key
  if(dest)box.onclick=()=>{
  document.querySelector('header select').value=dest.name;openPage(dest)
@@ -836,6 +934,10 @@ function interaction(box,i,key,args,parentPage){
  const answer=prompt(variable,valueAt(variable)??'')
  if(answer===null)return
  let val=answer
+ if(i.event==='Eingabe'&&typeof valueAt(variable)==='boolean'){
+  if(!/^(?:true|false|1|0)$/i.test(answer.trim()))return writeNotice('Bitte TRUE, FALSE, 1 oder 0 eingeben.')
+  val=/^(?:true|1)$/i.test(answer.trim())
+ }
  if(input.includes('Numpad')||input==='InputWithLimits'||typeof valueAt(variable)==='number'||/\.(iParam_Int|lrParam_Lreal|diParam_Dint|tParam_Time)$/.test(variable)){
  const lo=i.min??action(i,'InputBoxMin'),hi=i.max??action(i,'InputBoxMax')
  val=numericInput(answer)
@@ -880,6 +982,13 @@ function paint(parent,p,sx,sy,args,stack){
  const img=el(box,'img');img.src=i.image.startsWith('media/')?url('/'+i.image):'/'+i.image;img.alt=i.hint||''
  }else if(['Frame','TabControl'].includes(i.kind)&&child&&!stack.includes(child)&&stack.length<10){
  const local=frameArguments(child,activeTab?.args||i.args,args,p)
+ if(project==='homeautomation'&&/^Vis_(EG|OG)Grundriss$/.test(p.name)&&/^BTN_(Licht|Dimm)_/.test(child.name)){
+  const feedback=local.stLEDRelaisStatus||local.stLEDDimmStatus
+  if(feedback){
+   box.classList.toggle('light-on',valueAt(feedback+'.bStatusEin')===true)
+   box.classList.toggle('light-fault',valueAt(feedback+'.bStatusError')===true)
+  }
+ }
  if(child.name==='JalousieBewegAnzeige'&&preview){
  const percent=valueAt(local.diActPos)
  box.classList.add('shutter')
@@ -1119,13 +1228,25 @@ function floorOverview(){
  const list=el(panel,'section','','rooms')
  for(const [name,b] of groups.get(floorFilter)){
  const r=btn(list,'',()=>{floorChosen=name;b.click()})
+ const on=b.classList.contains('light-on')
+ r.classList.toggle('light-on',on)
  const src=b.querySelector('img')?.src
  if(src){const img=el(r,'img');img.src=src;img.alt=''}
- el(r,'span',name);el(r,'small','›')
+ el(r,'span',name)
+ if(on)el(r,'small','Ein','lightLabel')
+ el(r,'small','›').setAttribute('aria-hidden','true')
  }
 }
 
 
+function emptyPageGuide(){
+ if(preview||page.items.length)return
+ const guide=el(canvas,'section','','emptyGuide')
+ el(guide,'h2','Deine erste Schaltfläche')
+ el(guide,'p','Füge eine Schaltfläche hinzu, verbinde die SPS und wähle unter Datenbindung die BOOL-Variable zum Umschalten.')
+ btn(guide,'Schaltfläche einfügen',()=>add('Button'),'primary')
+ btn(guide,live?'Variablen ansehen':'SPS verbinden',()=>showPane(live?'tree':'adsPane'))
+}
 function draw(){
  if(dragging)return
  desk.querySelector(':scope > .portable')?.remove()
@@ -1135,7 +1256,7 @@ function draw(){
  const scroll=[...canvas.querySelectorAll('.Table')].map(t=>t.scrollTop)
  canvas.replaceChildren();Object.assign(canvas.style,{width:page.w*scale+'px',height:page.h*scale+'px',left:Math.max(16,(w-page.w*scale)/2)+'px',top:(preview&&h>w&&page.name.includes('Grundriss')&&manual===null?16:Math.max(16,(h-page.h*scale)/2))+'px',background:page.fill||''})
  $('zoom').textContent=Math.round(scale*100)+' %'
- paint(canvas,page,scale,scale,page.previewArgs||{},[page]);floorOverview()
+ paint(canvas,page,scale,scale,page.previewArgs||{},[page]);floorOverview();emptyPageGuide()
  canvas.querySelectorAll('.Table').forEach((t,n)=>t.scrollTop=scroll[n]||0)
  handles()
 }
@@ -1170,6 +1291,7 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>{if(e.key===' ')space=false})
 window.addEventListener('blur',()=>space=false)
 const folded=new Set(['Dynamik','Verhalten','TwinCAT-Aktionen','TwinCAT-Eigenschaften'])
+if(project!=='homeautomation')folded.delete('Verhalten')
 function inspect(){
  if(preview)return
  const p=$('inspector'),i=selected||page
@@ -1193,8 +1315,8 @@ function inspect(){
  f.title=title;f.setAttribute('aria-label',title)
  if(opts==='bind'){
  f.onfocus=()=>{bindObj=obj;bindKey=key}
- const b=btn(container,'…',()=>{bindObj=obj;bindKey=key;$('tree').click()})
- b.title='Im Targetbrowser wählen'
+ const b=btn(container,'',()=>{bindObj=obj;bindKey=key;showPane('tree')})
+ b.title='Variable auswählen';icon(b,'tree')
  }
  f.onchange=()=>{
  let value=f.type==='checkbox'?f.checked:f.type==='number'?Number(f.value):f.value
@@ -1257,6 +1379,7 @@ function inspect(){
   }
  }
  const data=group('Datenbindung')
+ p.insertBefore(data.parentElement,a.parentElement)
  field(data,'Variable','bind','','bind')
  if(i.kind==='ComboBoxInteger'){
  const pick=field(data,'Textliste','listname','',['',...Object.keys(db.lists||{})])
@@ -1302,6 +1425,7 @@ function inspect(){
  const dyn=group('Dynamik')
  field(dyn,'Unsichtbar wenn','hidden','','bind');field(dyn,'Gesperrt wenn','disabledWhen','','bind');field(dyn,'Aktiv wenn','activeWhen',i.props?.[1999528970]==='<toggle/tap variable>'?'':i.props?.[1999528970]||'','bind');field(dyn,'Aktivfarbe','activeFill','#12665e','color')
  const act=group('Verhalten')
+ if(project!=='homeautomation')p.insertBefore(act.parentElement,a.parentElement)
  field(act,'Aktion','event','Automatisch',['Automatisch','Seite öffnen','Umschalten','Tasten','Wert setzen','Eingabe','Keine'])
  field(act,'Zielseite','destination',action(i,'Assign33')||'',['',...pages.map(p=>p.name)])
  field(act,'Wert','setValue');field(act,'Minimum','min',Number(action(i,'InputBoxMin')||i.props?.[1404881523]||0));field(act,'Maximum','max',Number(action(i,'InputBoxMax')||i.props?.[3837067714]||100));field(act,'Schrittweite','step',Number(i.props?.[440407611]||1))
@@ -1343,48 +1467,60 @@ $('fullscreen').onclick=async()=>{
 document.addEventListener('fullscreenchange',()=>{
  $('fullscreen').textContent=document.fullscreenElement?'Vollbild beenden':'Vollbild'
 })
-function renderReleasePicker(){
+function renderReleasePicker(start=page.name){
  const picker=$('startPage')
  picker.replaceChildren()
  for(const page of pages)el(picker,'option',page.name)
- picker.value=page.name
+ picker.value=pages.some(p=>p.name===start)?start:page.name
 }
-$('projectButton').onclick=async()=>{
- const panel=$('projectsDialog')
- panel.showModal()
+$('projectButton').onclick=()=>showPane('projects')
+async function loadProjects(){
  const list=$('projectList')
- list.replaceChildren()
  try{
-  for(const entry of await request('/projects',undefined,false)){
+  const entries=await request('/projects',undefined,false)
+  list.replaceChildren()
+  for(const entry of entries){
    if(entry.id===project)$('projectButton').textContent=entry.name
    const link=el(list,'a',entry.name,entry.id===project?'active':'')
    link.href=entry.id==='homeautomation'?'/':'/?project='+entry.id
+   if(entry.id===project)link.setAttribute('aria-current','page')
   }
-  renderReleasePicker()
  }catch(error){$('projectMessage').textContent=error.message}
 }
-$('createProject').onclick=async()=>{
+$('newProjectForm').onsubmit=async e=>{
+ e.preventDefault()
  try{
   const result=await request('/projects',{name:$('projectName').value},false)
   location.href='/?project='+result.id
  }catch(error){$('projectMessage').textContent=error.message}
 }
+function releaseButtons(enabled){
+ $('openPublished').disabled=$('launchRuntime').disabled=!enabled
+}
+async function loadRelease(){
+ const response=await request('/published.json').catch(()=>null)
+ renderReleasePicker(response?.start)
+ releaseButtons(!!response)
+ $('runtimeMessage').textContent=response?'Veröffentlichte Version '+response.revision:'Noch keine Version veröffentlicht.'
+}
 $('publish').onclick=async()=>{
- if(dirty){$('projectMessage').textContent='Bitte zuerst speichern.';return}
+ if(dirty&&(!await saveProject()||dirty)){$('runtimeMessage').textContent='Entwurf bitte speichern und erneut veröffentlichen.';return}
  try{
   const release=await request('/publish',{revision,start:$('startPage').value})
-  $('projectMessage').textContent='Version '+release.revision+' veröffentlicht.'
-  $('openPublished').href=url('/runtime')
-  $('openPublished').hidden=false
- }catch(error){$('projectMessage').textContent=error.message}
+  $('runtimeMessage').textContent='Version '+release.revision+' veröffentlicht.'
+  releaseButtons(true)
+ }catch(error){$('runtimeMessage').textContent=error.message}
 }
-$('openPublished').href=url('/runtime')
-$('openPublished').onclick=()=>{if(!live)sessionStorage.removeItem(adsKey)}
-$('launchRuntime').onclick=async()=>{
+$('openPublished').onclick=()=>void startRuntime(false)
+$('launchRuntime').onclick=()=>void startRuntime(true)
+async function startRuntime(fullscreen){
+ const tab=fullscreen?null:window.open('about:blank','_blank')
+ if(!fullscreen&&!tab){$('runtimeMessage').textContent='Der Browser hat das neue Fenster blockiert.';return}
  try{
-  await request('/runtime/launch',{session:live?.session})
-  $('projectMessage').textContent='Runtime im Vollbild gestartet.'
- }catch(error){$('projectMessage').textContent=error.message}
+  await request('/runtime/launch',{session:live?.session,browser:fullscreen})
+  if(tab){tab.opener=null;tab.location.replace(url('/runtime'))}
+  $('runtimeMessage').textContent=fullscreen?'Runtime im Vollbild gestartet.':'Runtime im Browser geöffnet.'
+ }catch(error){tab?.close();$('runtimeMessage').textContent=error.message}
 }
 function addParameterRow(parameter={name:'',type:'BOOL',dims:[],direction:'IN_OUT'}){
  const row=el($('interfaceRows'),'div','','parameter-row')
@@ -1551,7 +1687,7 @@ async function loadDut(files,message){
   }
  }catch(error){message.textContent=error.message}
 }
-for(const id of ['dutFiles','dutFolder'])$(id).onchange=e=>void loadDut([...e.target.files],$('projectMessage'))
+for(const id of ['dutFiles','dutFolder'])$(id).onchange=e=>void loadDut([...e.target.files],$('typeMessage'))
 $('saveDut').onclick=async()=>{
  try{
   const result=await request('/types/dut',{files:[{name:'Editor',text:$('dutSource').value}]})
@@ -1563,24 +1699,32 @@ $('importTypes').onchange=async()=>{
  if(!file)return
  try{
   const result=await request('/types/import',{xml:await file.text()})
-  $('projectMessage').textContent=result.roots+' Symbole importiert. Neu laden, um den Offline-Katalog zu verwenden.'
- }catch(error){$('projectMessage').textContent=error.message}
+  const catalog=await request('/types.json')
+  offline=catalog.roots
+  offlineTypes.clear()
+  offline.forEach(root=>offlineTypes.set(root[0].toLowerCase(),root))
+  Object.assign(db,catalog,live?{roots:live.roots}:{})
+  rebuildTypes();list();inspect();draw()
+  $('typeMessage').textContent=result.roots+' Symbole importiert.'
+ }catch(error){$('typeMessage').textContent=error.message}
 }
+let operationSettings
 async function loadOperation(){
  if(!offline)return
  const setting=$('operate')
- $('operationOption').hidden=true
- setting.checked=false
  try{
-  const result=await request('/operation')
+  const result=operationSettings||=await request('/operation')
   if(project==='homeautomation'&&!$('net').value&&result.target){
    const [net,port]=result.target.split(':')
    $('net').value=net;$('port').value=port
   }
   const target=$('net').value.trim()+':'+Number($('port').value)
-  $('operationOption').hidden=!result.enabled||result.target!==target
-  setting.disabled=!!live
-  setting.checked=!!live&&!!Object.keys(live.operations||{}).length
+  const available=result.enabled&&(!result.imported||result.target===target)
+  $('operationOption').hidden=!available
+  $('operationHint').textContent=!result.enabled?'Dieser Studio-Server läuft im Lesemodus.':
+   !available?'Die Bedienfreigabe des Imports gilt nur für das hinterlegte ADS-Ziel.':
+   result.imported?'Gibt die Schaltfunktionen der importierten VISU frei.':'Gibt die in diesem Projekt gespeicherten Schalt- und Eingabebindungen frei.'
+  if(live||!available)setting.checked=!!live?.operationMode&&available
  }catch{}
  indicator()
 }
@@ -1619,14 +1763,14 @@ $('routeManager').onclick=async()=>{
  try{await request('/routes/manager',{},false);$('routeMessage').textContent='TwinCAT-Routenverwaltung geöffnet.'}
  catch(error){$('routeMessage').textContent=error.message}
 }
-if(project!=='homeautomation'&&!preview)request('/projects',undefined,false).then(entries=>{
+if(!preview)request('/projects',undefined,false).then(entries=>{
  const found=entries.find(e=>e.id===project)
  if(found){$('projectButton').textContent=found.name;document.title=found.name+' · TwinVis Studio'}
 }).catch(()=>{})
 arrange();new ResizeObserver(draw).observe(desk);openPage(page)
 if(production&&offline&&!live)request('/runtime/connect',{}).then(connection=>{
  if(!connection.session)return
- live=connection;liveToken++;lastData=Date.now();liveFailure='';draw();schedulePoll(0)
+ live=connection;liveToken++;lastData=Date.now();liveFailure='';indicator();draw();schedulePoll(0)
 }).catch(error=>{
  const notice=el(desk,'div',error.message,'runtime-error')
  notice.setAttribute('role','alert')

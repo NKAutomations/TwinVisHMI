@@ -8,15 +8,15 @@
 
 ## HMI-Projekte und Vollbild
 
-Über den Projektnamen in der Kopfleiste ein vorhandenes Projekt öffnen oder ein neues Projekt mit leerer Startseite erstellen. Projekte speichern Layout, Versionsverlauf, importierten TMC-Katalog und Bilder getrennt. Beim Aufruf ohne Projekt-ID öffnet TwinVis das lokale Standardprojekt. Neue Bilder lassen sich an einem Bildelement importieren.
+Unter **Projekte** ein vorhandenes Projekt öffnen oder ein neues Projekt mit leerer Startseite erstellen. Auf einer leeren Seite führt der Editor zur ersten Schaltfläche und zur SPS-Verbindung. Projekte speichern Layout, Versionsverlauf, importierten TMC-Katalog und Bilder getrennt. Beim Aufruf ohne Projekt-ID öffnet TwinVis das lokale Standardprojekt. Neue Bilder lassen sich an einem Bildelement importieren.
 
-Zum Veröffentlichen zuerst speichern. Im Projektdialog die Startseite auswählen und **Veröffentlichen** wählen. **Runtime im Browser** öffnet den veröffentlichten Stand unter **/runtime** ohne Editor- und Statusleisten. **Runtime im Vollbild** startet einen eigenen Microsoft-Edge-Kiosk. Ein zuvor im Editor gewähltes ADS-Ziel kann dabei lokal übernommen werden. Die Runtime-Einstellung liegt im Projekt-Datenordner. Spätere Änderungen greifen erst bei einer erneuten Veröffentlichung. Die lokale veröffentlichte Ansicht kann mit einer aktiven ADS-Verbindung aus dem Editor geöffnet werden.
+Links unter **Runtime** die Startseite auswählen und **Veröffentlichen** wählen. **Im Browser öffnen** startet den veröffentlichten Stand unter **/runtime** ohne Editorleisten. **Im Vollbild starten** öffnet einen eigenen Microsoft-Edge-Kiosk. Beide übernehmen bei einer aktiven Verbindung das ADS-Ziel und den Bedienmodus aus dem Editor. Die Runtime-Einstellung liegt im lokalen Projektordner. Änderungen am HMI-Layout greifen nach der nächsten Veröffentlichung.
 
 Für die HTTPS-Ansicht im LAN kann die veröffentlichte Version eines Projekts mit **Tablet.cmd --project PROJEKT-ID** gestartet werden. Die Projekt-ID steht in der Editor-URL. Die HTTPS-Ansicht verwendet bei diesem Aufruf ausschließlich den veröffentlichten Stand.
 
 ## Designer
 
-Links zwischen Seiten, Targetbrowser, Ebenen und Werkzeugen wechseln. Zwischen den Seitenfenstern und der Arbeitsfläche die Trennlinie ziehen. Mit × das Fenster ausblenden. Der Schalter rechts oben öffnet die Eigenschaften erneut. Über das Pfeilsymbol können die Eigenschaften gelöst, an der Titelleiste bewegt und unten rechts in der Größe geändert werden. Unten links lässt sich das Layout zurücksetzen.
+Die linke Leiste öffnet **Projekte**, **Seiten**, **Werkzeuge**, **Ebenen**, **ADS**, **Variablen**, **Datentypen** und **Runtime**. Die Trennlinie neben einem Seitenfenster ändert seine Breite. Mit × lässt sich das Fenster ausblenden. Der Schalter rechts oben öffnet die Eigenschaften erneut. Über das Pfeilsymbol lassen sich die Eigenschaften lösen, an der Titelleiste bewegen und unten rechts in der Größe ändern. **Ansicht** unten links setzt das Layout zurück.
 
 | Bedienung | Wirkung |
 |---|---|
@@ -34,7 +34,7 @@ Bei einer Mehrfachauswahl stehen Ausrichtung und gleiche Abmessungen zur Verfüg
 
 ## ADS und Rechte
 
-Im Dialog **TwinCAT ADS** erscheinen installierte Routen. Dort den SPS-Port und eine Route wählen. Auf älteren TwinCAT-Installationen lässt sich der AMS Route Manager direkt aus dem Dialog öffnen. **Routen aktualisieren** liest die lokal installierten Routen erneut. Der lokale Schreibmodus und die Prüfungen sind in [ADS-Freigaben.md](ADS-Freigaben.md) beschrieben.
+Unter **ADS** die installierte Route und den SPS-Port auswählen oder eine Route hinzufügen. **Routen aktualisieren** liest die lokal installierten Routen erneut. Für Änderungen an SPS-Werten **Schreiben für dieses Projekt aktivieren** wählen und mit **Lesen & Schreiben verbinden**. Die Vorschau übernimmt die Verbindung. Einzelheiten zur Freigabe und Rückleseprüfung stehen in [ADS-Freigaben.md](ADS-Freigaben.md).
 
 ## Lokale Installation und Daten
 
@@ -54,11 +54,11 @@ Im Targetbrowser ein Array und dann sein Element aufklappen. Strukturfelder ersc
 2. Mit **Parameter hinzufügen** Name und Zugriff wählen. Über **Datentyp auswählen** sind importierte DUTs, Online-Typen und TMC-Typen durchsuchbar. Die Vorschau zeigt die Felder. Weitere DUTs können an dieser Stelle nachgeladen werden. Die ST-Deklaration bleibt im aufklappbaren Bereich verfügbar.
 3. In der übergeordneten Seite einen Frame einfügen, die Unterseite auswählen und die angebotenen Parameter verbinden. TwinVis prüft den Typ und die Arraygrenzen. Ein als Eingang deklarierter Parameter ist innerhalb des Frames lesbar. Bestehende Frame-Verknüpfungen bleiben beim Laden älterer Projekte sichtbar.
 
-Im Projektdialog können mehrere **DUT-Dateien** oder ein ganzer **DUT-Ordner** ausgewählt werden. Im **DUT-Katalog** lassen sich eigene ST-Typen erstellen und vorhandene Definitionen bearbeiten. Unterstützt sind unter anderem Strukturen, einfache Enums, Aliase und Arrays. Initialisierungen und PLC-Anweisungen werden nicht ausgeführt. Bei fehlenden Strukturinformationen sind untergeordnete Felder erst nach einem passenden Typimport verfügbar.
+Unter **Datentypen** können mehrere DUT-Dateien oder ein ganzer DUT-Ordner ausgewählt werden. **DUTs ansehen und erstellen** öffnet den ST-Katalog des Projekts. Unterstützt sind unter anderem Strukturen, einfache Enums, Aliase und Arrays. Bei fehlenden Strukturinformationen zeigt der Variablenbaum die untergeordneten Felder nach einem passenden Typimport an.
 
 ## ADS-Aktualisierung
 
-Der ADS-Dialog bietet ein festes Intervall von **100 bis 2.000 ms** und **ADS Notifications**. Beim Notification-Modus sind die unmittelbar verfügbaren Skalarwerte abonniert, während TwinVis den Zustand regelmäßig prüft und fehlende Werte zyklisch nachliest. Im Browser wird der Zwischenspeicher in kurzen Abständen abgefragt. Für weitere gleichzeitig geöffnete Ansichten derselben Sitzung wird bei Bedarf auf zyklisches Lesen zurückgefallen.
+Unter **ADS → Aktualisierung** stehen ein festes Intervall von **100 bis 2.000 ms** und **ADS Notifications** zur Auswahl. Beim Notification-Modus sind die unmittelbar verfügbaren Skalarwerte abonniert, während TwinVis den Zustand regelmäßig prüft und fehlende Werte zyklisch nachliest. Im Browser wird der Zwischenspeicher in kurzen Abständen abgefragt. Weitere gleichzeitig geöffnete Ansichten derselben Sitzung lesen bei Bedarf zyklisch.
 
 
 ## Beispiel ohne Anlagenimport

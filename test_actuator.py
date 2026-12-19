@@ -7,6 +7,7 @@ import ads,projects,server
 from actuator_example import FIELDS, ROOT, TYPE, create_example
 
 NET='127.0.0.1.1.1'
+INDEX='GVL_Demo.Selected'
 ADC={'BOOL':(33,1),'INT':(2,2),'STRING(31)':(30,32)}
 
 class Fixture:
@@ -24,6 +25,10 @@ class Fixture:
                 self.values[path]=values[field]
                 self.symbols[path]=(typ,offset)
                 self.by_offset[offset]=path
+        offset=len(self.by_offset)+1
+        self.values[INDEX]=1
+        self.symbols[INDEX]=('INT',offset)
+        self.by_offset[offset]=INDEX
 
     def close(self):pass
     def state(self):return 5
@@ -42,16 +47,16 @@ class Fixture:
         return value.encode().ljust(32,b'\0')
 
     def read(self,group,offset,size,payload=None):
-        root=self.entry(ROOT,'ARRAY[1..3] OF '+TYPE,0,65,1024)
+        root=self.entry(ROOT,'ARRAY[1..3] OF '+TYPE,0,65,1024)+self.entry(INDEX,'INT',self.symbols[INDEX][1],2,2)
         if group==0xF008:return b'\x01'
-        if group==0xF00C:return struct.pack('<II',1,len(root))
+        if group==0xF00C:return struct.pack('<II',2,len(root))
         if group==0xF00B:return root
         if group==0xF00F:
             def definition(name,typ,children=b'',count=0):
                 name,typ=name.encode(),typ.encode()
                 return struct.pack('<8I5H',45+len(name)+len(typ)+len(children),1,0,0,0,0,0,0,len(name),len(typ),0,0,count)+name+b'\0'+typ+b'\0\0'+children
             self.types=definition(TYPE,'',b''.join(definition(n,t) for n,t,_ in FIELDS),len(FIELDS))
-            return struct.pack('<6I',1,len(root),1,len(self.types),0,0)
+            return struct.pack('<6I',2,len(root),1,len(self.types),0,0)
         if group==0xF00E:return self.types
         if group==0xF009:
             path=payload.rstrip(b'\0').decode()
@@ -74,6 +79,9 @@ class Fixture:
             return
         assert group==0xF005
         path=self.handles[offset]
+        if path==INDEX:
+            self.values[path]=struct.unpack('<h',payload)[0]
+            return
         prefix,field=path.rsplit('.',1)
         if field=='Enabled':self.values[path]=struct.unpack('<?',payload)[0]
         elif field=='Setpoint':self.values[path]=struct.unpack('<h',payload)[0]
@@ -87,13 +95,12 @@ with tempfile.TemporaryDirectory() as temp:
     projects.bootstrap(data)
     project=create_example(data)
     folder=projects.directory(data,project['id'])
-    rules={
-        f'{ROOT}[{i}].{field}':rule
-        for i in range(1,4)
-        for field,rule in [('Enabled',dict(type='BOOL')),('Setpoint',dict(type='INT',min=0,max=100))]
-    }
-    projects.atomic(folder/'ads-permissions.json',dict(target=NET+':851',symbols=rules))
-    projects.atomic(folder/'runtime-target.json',dict(net=NET,port=851,operate=False))
+    overview,detail=projects.document(folder)['pages']
+    next(i for i in overview['items'] if i['kind']=='Table').update(index=INDEX,indexMode='ADS')
+    next(i for i in overview['items'] if i['kind']=='Frame')['args']['Aktor']=f'{ROOT}[{INDEX}]'
+    projects.atomic(folder/'project.json',[overview,detail])
+    projects.publish(folder,0,overview['name'])
+    projects.atomic(folder/'runtime-target.json',dict(net=NET,port=851,operate=True))
     fixture=Fixture(NET,851)
     gateway=ads.Gateway(driver=lambda net,port:fixture,enable_writes=True)
     with patch.object(server,'data',data),patch.object(ads,'gateway',gateway),patch.object(ads,'DATA',data),server.ThreadingHTTPServer(('127.0.0.1',0),server.Studio) as app:
@@ -103,6 +110,8 @@ with tempfile.TemporaryDirectory() as temp:
             subprocess.run(['node','test_actuator.cjs',f'http://127.0.0.1:{app.server_port}',project['id']],check=True)
             assert gateway.io.values[f'{ROOT}[2].Feedback']==63
             assert gateway.io.values[f'{ROOT}[1].Enabled'] is False
+            assert gateway.io.values[f'{ROOT}[3].Enabled'] is False
+            assert gateway.io.values[INDEX]==3
             print('PASS actuator area from blank project through production HMI and scoped ADS')
         finally:
             app.shutdown()
