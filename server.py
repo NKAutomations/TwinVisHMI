@@ -1,6 +1,6 @@
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
-import ads,struct,projects,routes
+import ads,struct,projects,routes,runtime
 import base64,uuid
 from urllib.parse import urlsplit, parse_qs
 import xml.etree.ElementTree as ET
@@ -49,6 +49,8 @@ class Studio(BaseHTTPRequestHandler):
         if self.__class__ is Studio and re.fullmatch('/versions/[0-9]+[.]json',name):
             v=folder/name[1:]
             return self.respond(200,v.read_bytes()) if v.exists() else self.respond(404)
+        if name=='/runtime':
+            return self.respond(200,(root/'web/index.html').read_bytes().replace(b'<body>',b'<body class="preview production">',1),'text/html; charset=utf-8')
         if name in ('/','/run'): name='/index.html'
         if re.fullmatch('/media/[a-f0-9]{32}[.](png|jpg|webp)',name) and self.__class__ is Studio:
             f=folder/name[1:]
@@ -88,6 +90,32 @@ class Studio(BaseHTTPRequestHandler):
             folder=self.scope()
             if name=='/publish':
                 with lock:return self.json(200,projects.publish(folder,obj.get('revision'),obj.get('start')))
+            if name=='/runtime/launch':
+                if not (folder/'published.json').is_file():return self.json(409,{'error':'Projekt zuerst veröffentlichen'})
+                project=parse_qs(urlsplit(self.path).query).get('project',[projects.HOME])[0]
+                config=folder/'runtime-target.json'
+                session=obj.get('session')
+                with ads.gateway.lock:
+                    if session:
+                        if session!=ads.gateway.session or folder!=getattr(ads.gateway,'project_scope',None):
+                            return self.json(403,{'error':'ADS-Verbindung bitte erneut herstellen'})
+                        net,port=ads.gateway.target.rsplit(':',1)
+                        projects.atomic(config,dict(net=net,port=int(port),operate=bool(ads.gateway.operations)))
+                    elif config.is_file():
+                        projects.atomic(config,{})
+                runtime.launch(self.server.server_port,project,folder/'runtime-browser')
+                return self.json(200,{})
+            if name=='/runtime/connect':
+                if not (folder/'published.json').is_file():return self.json(404,{'error':'Projekt noch nicht veröffentlicht'})
+                config=folder/'runtime-target.json'
+                settings=json.loads(config.read_bytes()) if config.is_file() else {}
+                if not settings:return self.json(200,{})
+                with ads.gateway.lock:
+                    if (ads.gateway.session and folder==getattr(ads.gateway,'project_scope',None)
+                        and ads.gateway.target==f"{settings['net']}:{settings['port']}"
+                        and bool(ads.gateway.operations)==settings['operate']):
+                        return self.json(200,ads.gateway.connection_info())
+                    return self.json(200,ads.gateway.call('connect',settings,folder))
             if name=='/media':
                 kind=obj.get('type')
                 raw=base64.b64decode(obj.get('base64',''),validate=True)
@@ -101,6 +129,18 @@ class Studio(BaseHTTPRequestHandler):
                 (folder/'media').mkdir(exist_ok=True)
                 (folder/'media'/filename).write_bytes(raw)
                 return self.json(201,{'path':'media/'+filename})
+            if name in ('/types/dut','/interface/parse'):
+                from dut import merge_catalog,parse_interface
+                with lock:
+                    catalog=json.loads((folder/'types.json').read_bytes())
+                    if name=='/interface/parse':
+                        return self.json(200,{'parameters':parse_interface(obj['source'],catalog.get('constants'))})
+                    files=obj.get('files')
+                    if not isinstance(files,list) or not 1<=len(files)<=500:
+                        raise ValueError('Eine bis 500 DUT-Dateien auswählen')
+                    names=merge_catalog(catalog,files)
+                    projects.atomic(folder/'types.json',catalog)
+                return self.json(200,{'names':names,'dut':catalog['dut']})
             if name=='/types/import':
                 from import_tc import symbols
                 source=obj.get('xml')

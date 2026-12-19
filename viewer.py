@@ -37,12 +37,12 @@ class Viewer(Studio):
             return self.respond(200,f.read_bytes(),{'png':'image/png','jpg':'image/jpeg','webp':'image/webp'}[f.suffix[1:]])
         if path=='/':
             self.send_response(302)
-            self.send_header('Location','/run?published=1&kiosk=1' if self.server.release else '/run')
+            self.send_header('Location','/runtime' if self.server.release else '/run')
             self.end_headers()
         elif path=='/project.json':self.respond(200,self.server.snapshot)
         elif path=='/types.json':self.respond(200,self.server.meta)
         elif path=='/changes.json':self.respond(200,b'{}')
-        elif path=='/index.html':self.respond(404)
+        elif path in ('/index.html','/runtime/launch','/runtime/connect'):self.respond(404)
         else:super().do_GET()
 
 def create(ip,port,password,feed=None,project=None):

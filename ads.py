@@ -1,5 +1,6 @@
 """TwinCAT ADS router bridge. Native code is loaded only on explicit connection."""
 import ctypes as c
+from notifications import Header,ChangeFeed
 import json, struct, re, threading, math, time, secrets
 from pathlib import Path
 
@@ -9,7 +10,7 @@ PATH=re.compile(r'\.?[A-Za-z_]\w*(?:\[-?\d+(?:,-?\d+)*\])*(?:\.[A-Za-z_]\w*(?:\[
 FORMATS={'BOOL':'?','BYTE':'B','USINT':'B','SINT':'b','INT':'h','UINT':'H','WORD':'H',
          'DINT':'i','UDINT':'I','DWORD':'I','LINT':'q','ULINT':'Q','LWORD':'Q',
          'REAL':'f','LREAL':'d','TIME':'I','TOD':'I','DT':'I','DATE':'I','TIME_OF_DAY':'I','DATE_AND_TIME':'I'}
-class AdsError(Exception): pass
+class AdsError(ValueError): pass
 
 def check(code):
     if code:
@@ -24,6 +25,7 @@ def address(net,port):
 
 class Native:
     def __init__(self,net,port):
+        self.notification_callbacks=[]
         self.addr=c.create_string_buffer(address(net,port),8)
         self.dll=c.WinDLL(str(DLL))
         self.port=self.dll.AdsPortOpenEx()
@@ -36,6 +38,7 @@ class Native:
         if self.port>0:
             self.dll.AdsPortCloseEx(self.port)
             self.port=0
+            self.notification_callbacks.clear()
     def state(self):
         ads,device=c.c_ushort(),c.c_ushort()
         check(self.dll.AdsSyncReadStateReqEx(self.port,self.addr,c.byref(ads),c.byref(device)))
@@ -48,6 +51,21 @@ class Native:
         else:code=self.dll.AdsSyncReadWriteReqEx2(*args,len(payload),payload,c.byref(used))
         check(code)
         return out.raw[:used.value]
+    def notification_callback(self,receiver):
+        callback=c.WINFUNCTYPE(None,c.c_void_p,c.POINTER(Header),c.c_uint32)(receiver)
+        # Keep callbacks alive until the port closes even if unregistering fails.
+        self.notification_callbacks.append(callback)
+        return callback
+    def subscribe(self,symbol,callback,token,interval):
+        attributes=(c.c_uint32*4)(symbol[4],4,interval*10000,interval*10000)
+        handle=c.c_uint32()
+        code=self.dll.AdsSyncAddDeviceNotificationReqEx(
+            self.port,self.addr,symbol[2],symbol[3],attributes,callback,token,c.byref(handle))
+        if code:raise OSError(f'ADS-Notification 0x{code:X}')
+        return handle.value
+    def unsubscribe(self,handle):
+        code=self.dll.AdsSyncDelDeviceNotificationReqEx(self.port,self.addr,handle)
+        if code:raise OSError(f'ADS-Notification 0x{code:X}')
     def write(self,group,offset,payload):
         check(self.dll.AdsSyncWriteReqEx(self.port,self.addr,group,offset,len(payload),payload))
 
@@ -55,7 +73,7 @@ class ReadOnlyNative(Native):
     def write(self,*args):
         raise PermissionError('ADS-Lesemodus')
     def read(self,group,*args):
-        if group not in (0xF008,0xF00C,0xF00B,0xF009,0xF080):
+        if group not in (0xF008,0xF00C,0xF00B,0xF009,0xF080,0xF00F,0xF00E):
             raise PermissionError('ADS-Lesemodus')
         return super().read(group,*args)
 
@@ -89,7 +107,14 @@ class Gateway:
         self.aliases={}
         self.holds={}
         self.operations={}
+        self.feed=None
+        self.feed_owner=None
+        self.feed_seen=0
     def close(self):
+        feed=self.feed
+        if feed:feed.close()
+        self.feed=None
+        self.feed_owner=None
         for path in list(self.holds):
             try:self.end_hold(path)
             except (AdsError,OSError,ValueError,struct.error):pass
@@ -143,7 +168,11 @@ class Gateway:
             from operation import action_rules
             self.operations=action_rules(folder)
         self.session=secrets.token_urlsafe(24)
-        return dict(session=self.session,roots=roots,target=self.target,version=self.rev[0],allowed=list(self.rules),operations={k:v['mode'] for k,v in self.operations.items()},holds=[key for key,rule in self.rules.items() if rule.get('mode')=='hold' and rule.get('plcTimeoutVerified') is True],pulses=[key for key,rule in self.rules.items() if rule.get('mode')=='pulse' and rule.get('plcTimeoutVerified') is True])
+        self.roots=roots
+        return self.connection_info()
+
+    def connection_info(self):
+        return dict(session=self.session,roots=self.roots,target=self.target,version=self.rev[0],allowed=list(self.rules),operations={k:v['mode'] for k,v in self.operations.items()},holds=[key for key,rule in self.rules.items() if rule.get('mode')=='hold' and rule.get('plcTimeoutVerified') is True],pulses=[key for key,rule in self.rules.items() if rule.get('mode')=='pulse' and rule.get('plcTimeoutVerified') is True])
     def canonical(self,path):
         full=path
         for head in sorted(re.findall(r'^\.?\w+\.\w+|^\.?\w+',path)+[path.split('.')[0]],key=len,reverse=True):
@@ -296,6 +325,14 @@ class Gateway:
                 if op=='connect':
                     result=self.connect(obj['net'],obj['port'],policy_dir,operate=obj.get('operate') is True)
                     self.project_scope=policy_dir
+                    if obj.get('includeTypes') is True:
+                        from ads_types import upload
+                        try:
+                            result['catalog']=upload(self.io)
+                            if self.version()!=self.rev:raise AdsError('Symbolversion geändert')
+                        except (ValueError,OSError) as error:
+                            result.pop('catalog',None)
+                            result['catalogError']=str(error)
                     return result
                 if policy_dir!=getattr(self,'project_scope',None):raise PermissionError('ADS-Sitzung gehört zu einem anderen Projekt')
                 if op in ('write','toggle','pulse','press','release') and not self.enable_writes:raise PermissionError('ADS-Lesemodus')
@@ -303,8 +340,35 @@ class Gateway:
                 if op=='close':
                     self.close()
                     return {}
+                if op=='read' and obj.get('notificationMs') is not None:
+                    interval=obj['notificationMs']
+                    paths=obj['paths']
+                    if type(interval)!=int or not 100<=interval<=2000:
+                        raise ValueError('ADS-Zyklus muss zwischen 100 und 2000 ms liegen')
+                    if not isinstance(paths,list) or len(paths)>400 or any(not isinstance(path,str) for path in paths):
+                        raise ValueError('Ungültige Pfadliste')
+                    paths=list(dict.fromkeys(path for path in paths if len(path)<=512 and PATH.fullmatch(path)))
+                    owner=obj.get('notificationOwner','default')
+                    if not isinstance(owner,str) or len(owner)>64:raise ValueError('Ungültiger Notification-Client')
+                    if self.feed and owner!=self.feed_owner:
+                        if time.monotonic()-self.feed_seen<3:
+                            if self.version()!=self.rev:raise AdsError('Symbolversion geändert')
+                            result=self.read_many(paths)
+                            return dict(result,notifications=0,fallback=len(paths))
+                        self.feed.close()
+                        self.feed=None
+                    if self.feed is None:self.feed=ChangeFeed(self.io,decode)
+                    self.feed_owner=owner
+                    self.feed_seen=time.monotonic()
+                    def verify():
+                        if self.version()!=self.rev:raise AdsError('Symbolversion geändert')
+                    return self.feed.snapshot(paths,interval,self.info,self.read_many,verify)
                 if self.version()!=self.rev:raise AdsError('Symbolversion geändert')
-                if op=='read':return self.read_many(obj['paths'])
+                if op=='read':
+                    if obj.get('notificationsOff') and self.feed and obj.get('notificationOwner','default')==self.feed_owner:
+                        self.feed.close()
+                        self.feed=None
+                    return self.read_many(obj['paths'])
                 if op in ('write','toggle','pulse','press','release'):
                     if not self.enable_writes or self.driver is ReadOnlyNative:raise PermissionError('ADS-Lesemodus')
                     with (DATA/'ads-audit.jsonl').open('a',encoding='utf8') as f:

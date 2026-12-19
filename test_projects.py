@@ -12,6 +12,7 @@ with tempfile.TemporaryDirectory() as temp:
         threading.Thread(target=app.serve_forever,daemon=True).start()
         try:
             subprocess.run(['node','test_projects.cjs',f'http://127.0.0.1:{app.server_port}'],check=True)
+            subprocess.run(['node','test_interfaces.cjs',f'http://127.0.0.1:{app.server_port}'],check=True)
             assert not (folder/'changes.json').exists()
             assert len(list((folder/'projects').glob('*/published.json')))==1
         finally:app.shutdown()

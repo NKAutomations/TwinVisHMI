@@ -33,13 +33,32 @@
 <p id="routeMessage" role="status"></p></details>
 <div class="pair"><label>AMS-Net-ID<input id="net" placeholder="AMS-Net-ID"></label><label>SPS-Port<input id="port" type="number" min="851" max="899" value="851"></label></div>
 <label id="operationOption" hidden><input type="checkbox" id="operate"> Originalbedienung für diese Verbindung aktivieren</label><p id="message">Simulation aktiv</p>
-<section id="watch"></section><div class="actions"><button id="disconnect">Trennen</button><button id="connect" class="primary">Live-Lesen aktivieren</button></div></dialog>
+<div class="pair"><label>ADS-Aktualisierung<select id="updateMode"><option value="fixed">Festes Intervall</option><option value="notification">ADS Notifications</option></select></label><label>Intervall in ms<input id="updateMs" type="number" min="100" max="2000" step="50" value="300"></label></div>
+<p id="updateStatus" role="status"></p><section id="watch"></section><div class="actions"><button id="disconnect">Trennen</button><button id="connect" class="primary">Live-Lesen aktivieren</button></div></dialog>
 <dialog id="projectsDialog"><form method="dialog"><nav><strong>HMI-Projekte</strong><button data-icon="close" title="Schließen"></button></nav></form>
 <section id="projectList"></section>
 <div class="actions"><input id="projectName" aria-label="Projektname" placeholder="Name für neues Projekt"><button id="createProject" class="primary">Erstellen</button></div>
 <label>Variablenkatalog importieren<input id="importTypes" type="file" accept=".tmc,.xml"></label>
+<div class="dut-tools"><label>DUT-Dateien<input id="dutFiles" type="file" accept=".TcDUT,.dut,.st" multiple></label>
+<label>DUT-Ordner<input id="dutFolder" type="file" webkitdirectory multiple></label><button id="newDut">DUT-Katalog öffnen</button></div>
 <label>Startseite der veröffentlichten HMI<select id="startPage"></select></label>
-<div class="actions"><button id="publish" class="primary">Veröffentlichen</button><a id="openPublished" target="_blank">Vollbildansicht öffnen</a></div>
+<div class="actions"><button id="publish" class="primary">Veröffentlichen</button><a id="openPublished" target="_blank">Runtime im Browser</a><button id="launchRuntime">Runtime im Vollbild</button></div>
 <p id="projectMessage" role="status"></p></dialog>
+<dialog id="interfaceDialog"><form method="dialog"><nav><strong id="interfaceTitle">Seitenschnittstelle</strong><button data-icon="close" title="Schließen"></button></nav></form>
+<p>Lege hier fest, welche Variablen der Frame braucht. Beim Einfügen dieser Seite verbindest du die Parameter mit den passenden SPS-Variablen.</p>
+<div id="interfaceRows"></div><datalist id="parameterTypes"></datalist>
+<button id="addParameter">Parameter hinzufügen</button>
+<details id="interfaceAdvanced"><summary>ST-Deklaration bearbeiten</summary>
+<textarea id="interfaceSource" aria-label="Parameterdeklaration" spellcheck="false"></textarea></details>
+<p id="interfaceMessage" role="status"></p><div class="actions"><button id="saveInterface" class="primary">Übernehmen</button></div></dialog>
+<dialog id="parameterTypeDialog"><form method="dialog"><nav><strong>Datentyp auswählen</strong><button data-icon="close" title="Schließen"></button></nav></form>
+<input id="parameterTypeSearch" type="search" aria-label="Datentyp suchen" placeholder="Typ suchen …">
+<div id="parameterTypeCatalog"><section id="parameterTypeList"></section><section id="parameterTypeDetails"></section></div>
+<div class="dut-tools"><label>DUT-Dateien nachladen<input id="interfaceDutFiles" type="file" accept=".TcDUT,.dut,.st" multiple></label>
+<label>DUT-Ordner nachladen<input id="interfaceDutFolder" type="file" webkitdirectory multiple></label></div>
+<p id="parameterTypeMessage" role="status"></p><div class="actions"><button id="applyParameterType" class="primary" disabled>Typ übernehmen</button></div></dialog>
+<dialog id="dutDialog"><form method="dialog"><nav><strong>DUT-Katalog</strong><button data-icon="close" title="Schließen"></button></nav></form>
+<label>Datentyp<select id="dutChoice"></select></label><textarea id="dutSource" aria-label="DUT-Deklaration" spellcheck="false"></textarea>
+<p id="dutMessage" role="status"></p><div class="actions"><button id="saveDut" class="primary">Typ speichern</button></div></dialog>
 <dialog id="history"><form method="dialog"><nav><strong>Projektversionen</strong><button data-icon="close"></button></nav></form><section></section></dialog>
 <script type="module" src="/studio.js"></script></body></html>

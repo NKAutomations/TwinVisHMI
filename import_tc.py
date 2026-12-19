@@ -6,9 +6,28 @@ out.mkdir(exist_ok=True)
 def save(name,obj):
     (out/(name+'.json')).write_text(json.dumps(obj,ensure_ascii=False,separators=(',',':')),encoding='utf8')
 def field(i):
-    return [i.findtext('Name'),i.findtext('Type') or i.findtext('BaseType',''),[[int(a.findtext('LBound','0')),int(a.findtext('Elements'))] for a in i.findall('ArrayInfo')]]
+    from dut import specification
+    typ=i.findtext('Type') or i.findtext('BaseType','')
+    dims=[[int(a.findtext('LBound','0')),int(a.findtext('Elements'))] for a in i.findall('ArrayInfo')]
+    if typ.upper().startswith('ARRAY'):
+        try:
+            typ,inline=specification(typ)
+            dims=dims or inline
+        except ValueError:pass
+    return [i.findtext('Name'),typ,dims]
+
 def symbols(tmc):
-    return dict(roots=[field(x) for x in tmc.iter('Symbol')],types={x.findtext('Name'):[field(i) for i in x.findall('SubItem')] for x in tmc.iter('DataType')})
+    types,shape={},{}
+    for node in tmc.iter('DataType'):
+        name=node.findtext('Name')
+        if not name:continue
+        fields=[field(member) for member in node.findall('SubItem')]
+        if fields:types[name]=fields
+        elif node.findtext('BaseType'):
+            _,kind,dims=field(node)
+            shape[name]=dict(alias=[kind,dims])
+        else:types.setdefault(name,[])
+    return dict(roots=[field(x) for x in tmc.iter('Symbol')],types=types,typeShapes=shape)
 def clean(s):
     return (s or '').strip().strip('"')
 def v(x,n):
@@ -127,7 +146,11 @@ def page(f):
             item['tableOwner']=table['id']
             table['cells'].append(item['id'])
         else:table=None
-    return dict(name=a[0].get('Name'),w=max([1]+[i['x']+i['w'] for i in items]),h=max([1]+[i['y']+i['h'] for i in items]),items=items)
+    from dut import parse_interface
+    source='\n'.join(clean(el.text) for el in a.findall(".//o[@n='TextDocument']//v[@n='Text']"))
+    try:interface=parse_interface(source,constants)
+    except ValueError:interface=None
+    return dict(interface=interface,interfaceSource=source,name=a[0].get('Name'),w=max([1]+[i['x']+i['w'] for i in items]),h=max([1]+[i['y']+i['h'] for i in items]),items=items)
 if __name__=='__main__':
     if len(sys.argv)>1:
         p=Path(sys.argv[1]).resolve()

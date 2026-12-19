@@ -6,8 +6,9 @@ const btn=(p,t,f,c)=>Object.assign(el(p,'button',t,c),{onclick:f})
 const status=t=>$('status').textContent=t
 const query=new URLSearchParams(location.search)
 const project=query.get('project')||'homeautomation'
-const preview=location.pathname==='/run',draft=preview&&query.has('draft')
-const published=preview&&query.has('published'),kiosk=published&&query.has('kiosk')
+const production=location.pathname==='/runtime'
+const preview=production||location.pathname==='/run',draft=!production&&preview&&query.has('draft')
+const published=production||preview&&query.has('published'),kiosk=production||published&&query.has('kiosk')
 function url(path,flags={}){
  const params=new URLSearchParams(flags)
  if(project!=='homeautomation')params.set('project',project)
@@ -30,6 +31,7 @@ if(release?.error){
  throw Error(release.error)
 }
 const values=new Map(),undos=[]
+const offlineTypes=new Map((db.roots||[]).map(root=>[root[0].toLowerCase(),root]))
 const draftKey='twinvis.draft.'+project,targetKey='twinvis.target.'+project,adsKey='twinvis.ads.'+project
 let pages=release?.pages||(draft&&sessionStorage.getItem(draftKey)?JSON.parse(sessionStorage.getItem(draftKey)):changes.pages||structuredClone(base))
 let page=pages.find(p=>p.name===decodeURIComponent(location.hash.slice(1)))||pages.find(p=>p.name===(release?.start||'Vis_EGGrundriss'))||pages[0]
@@ -173,7 +175,7 @@ $('save').onclick=async()=>{
  }catch{status('Server nicht erreichbar')}finally{$('save').disabled=false}
 }
 if(preview){
- document.body.className=kiosk?'preview kiosk':'preview';
+ document.body.className=production?'preview production':kiosk?'preview kiosk':'preview';
  $('fullscreen').hidden=false
  if(kiosk)$('run').hidden=true
 if(!db.roots)$('run').hidden=true;$('run').textContent='Editor'
@@ -230,7 +232,7 @@ function list(){
  const b=item(v,()=>add(k),false,'plus');b.draggable=true;b.ondragstart=e=>e.dataTransfer.setData('text/twinvis',k)
  }return
  }
- el(root,'div',(live?'ADS · ':'TMC · ')+db.roots.length+' Symbole','group')
+ el(root,'div',(live?'ADS · ':'TMC · ')+db.roots.length+' Symbole'+(live?.catalog?' · '+live.catalog.count+' Online-Typen':''),'group')
 
 
  const groups=new Map()
@@ -244,12 +246,15 @@ function list(){
  if(found)reachable.set(type,true)
  return found
  }
+ const parameters=pageInterface(page).filter(param=>param.name.toLowerCase().includes(q)||param.type.toLowerCase().includes(q)||matches(param.type))
+ if(parameters.length)branch(root,'Seitenschnittstelle · '+parameters.length,d=>parameters.forEach(param=>node(d,[param.name,param.type,param.dims],'')))
  for(const [original,type,dims] of db.roots){
  const name=aliases.get(original)||original
  if(![name,type].join(' ').toLowerCase().includes(q)&&!matches(type))continue
  const i=name.indexOf('.'),g=i>0?name.slice(0,i):'Globale Variablen'
  if(!groups.has(g))groups.set(g,[])
- groups.get(g).push([name.slice(i+1),type,dims])
+ const stored=offlineTypes.get(original.toLowerCase())
+ groups.get(g).push([name.slice(i+1),type||stored?.[1],dims?.length?dims:stored?.[2]||[]])
  }
  for(const [g,fields] of [...groups].sort(([a],[b])=>a.localeCompare(b)))branch(root,g+' ('+fields.length+')',d=>fields.forEach(f=>node(d,f,g==='Globale Variablen'?'':g)))
 }
@@ -268,13 +273,121 @@ function branch(p,t,fill){
  const d=el(p,'details');el(d,'summary',t)
  d.ontoggle=()=>{if(d.open&&d.childElementCount===1)fill(d)}
 }
-const typeNames=new Map(Object.keys(db.types||{}).map(name=>[name.toLowerCase(),name]))
-function typeFields(type){
- const name=typeNames.get(type.toLowerCase())||typeNames.get(type.split('.').at(-1).toLowerCase())
- return db.types?.[name]||[]
+let typeIndex
+function rebuildTypes(){
+ const exact=new Map(),short=new Map()
+ for(const catalog of [db.types,db.typeShapes,db.dut,live?.catalog?.types,live?.catalog?.typeShapes]){
+  for(const [name,value] of Object.entries(catalog||{})){
+   const id=name.toLowerCase(),suffix=id.split('.').at(-1)
+   exact.set(id,Array.isArray(value)?{fields:value}:value)
+   if(!short.has(suffix))short.set(suffix,new Set())
+   short.get(suffix).add(id)
+  }
+ }
+ typeIndex={exact,short}
+ pathChecks.clear()
 }
-function node(p,[name,type,dims],prefix){
- const path=prefix?prefix+'.'+name:name,fields=typeFields(type)
+function typeEntry(type){
+ if(!typeIndex)rebuildTypes()
+ const id=String(type||'').toLowerCase(),matches=typeIndex.short.get(id.split('.').at(-1))
+ const key=typeIndex.exact.has(id)?id:matches?.size===1?[...matches][0]:id
+ return {key,definition:typeIndex.exact.get(key)}
+}
+function typeShape(type,seen=new Set()){
+ const id=String(type||'').toLowerCase()
+ if(seen.has(id))return {fields:[],dims:[],key:id}
+ const next=new Set([...seen,id])
+ const {key,definition}=typeEntry(type)
+ if(!definition)return {fields:[],dims:[],key}
+ if(definition.alias){
+  const [base,dims]=definition.alias
+  const resolved=typeShape(base,next)
+  return {fields:resolved.fields,dims:[...dims,...resolved.dims],key:resolved.key}
+ }
+ const inherited=definition.base?typeShape(definition.base,next).fields:[]
+ const result=new Map([...inherited,...(definition.fields||[])].map(field=>[field[0].toLowerCase(),field]))
+ return {fields:[...result.values()],dims:[],key}
+}
+function typeFields(type){return typeShape(type).fields}
+function sourcePage(p){return base.find(original=>original.name===p.name)}
+function pageInterface(p){return p?.interface??(p?sourcePage(p)?.interface:null)??[]}
+function pageInterfaceSource(p){return p.interfaceSource??sourcePage(p)?.interfaceSource??'VAR_IN_OUT\n\nEND_VAR'}
+function hasPathPrefix(path,head){
+ return path===head||path.startsWith(head+'.')||path.startsWith(head+'[')
+}
+const pathChecks=new Map()
+function describePath(expression,owner){
+ const text=expression.trim().replace(/^\./,'').toLowerCase()
+ const params=pageInterface(owner)
+ const candidates=[
+  ...params.map(p=>({name:p.name,kind:p.type,dims:p.dims,input:p.direction==='INPUT',formal:true})),
+  ...(db.roots||[]).map(([name,kind,dims])=>({name,kind,dims}))
+ ]
+ for(const [alias,original] of Object.entries(db.aliases||{})){
+  const found=candidates.find(item=>item.name.replace(/^\./,'').toLowerCase()===original.toLowerCase())
+  if(found)candidates.push({...found,name:alias})
+ }
+ const root=candidates.map(c=>({...c,head:c.name.replace(/^\./,'').toLowerCase()}))
+  .filter(c=>hasPathPrefix(text,c.head)).sort((a,b)=>b.head.length-a.head.length||Number(!!b.formal)-Number(!!a.formal))[0]
+ if(!root)return {error:'Variable oder Schnittstellenparameter nicht gefunden.'}
+ let shape=typeShape(root.kind),dims=[...(root.dims||[]),...shape.dims],rest=text.slice(root.head.length)
+ while(rest){
+  const indices=rest.match(/^\[([^\]]+)\]/)
+  if(indices){
+   const parts=indices[1].split(',').map(p=>p.trim())
+   if(!dims.length||parts.length>dims.length)return {error:'Arrayindizes passen nicht zum Typ.'}
+   for(let j=0;j<parts.length;j++){
+    const [lo,count]=dims[j],value=/^-?\d+$/.test(parts[j])?Number(parts[j]):db.constants?.[parts[j]]
+    if(Number.isFinite(value)&&(value<lo||value>=lo+count))return {error:'Arrayindex liegt außerhalb des Bereichs.'}
+   }
+   dims=dims.slice(parts.length);rest=rest.slice(indices[0].length);continue
+  }
+  const member=rest.match(/^\.([a-z_]\w*)/)
+  if(!member||dims.length)return {error:'Vor dem Feld muss ein gültiges Arrayelement gewählt werden.'}
+  const field=shape.fields.find(f=>f[0].toLowerCase()===member[1])
+  if(!field)return {error:'Feld nicht im Typkatalog gefunden.'}
+  shape=typeShape(field[1]);dims=[...(field[2]||[]),...shape.dims];rest=rest.slice(member[0].length)
+ }
+ return {shape,dims,input:root.input}
+}
+function checkFrameBinding(param,expression,owner){
+ if(!expression?.trim())return {state:'unbound',text:'Noch nicht verbunden'}
+ const cacheKey=JSON.stringify([owner?.name,pageInterface(owner),expression])
+ let actual=pathChecks.get(cacheKey)
+ if(!actual){
+  if(pathChecks.size>4000)pathChecks.clear()
+  actual=describePath(expression,owner)
+  pathChecks.set(cacheKey,actual)
+ }
+ const expected=typeShape(param.type)
+ if(actual.error)return {state:'unknown',text:actual.error}
+ if(actual.input&&param.direction!=='INPUT')return {state:'invalid',text:'Ein Eingang kann keinen schreibbaren Parameter versorgen.'}
+ const dimensions=[...(param.dims||[]),...expected.dims]
+ if(JSON.stringify(dimensions)!==JSON.stringify(actual.dims))return {state:'invalid',text:'Arraygrenzen stimmen nicht überein.'}
+ if(actual.shape.key!==expected.key)return {state:'invalid',text:'Typ passt nicht. Erwartet: '+iecType(param.type,param.dims)+'.'}
+ return {state:'valid',text:'Typ und Arraygrenzen stimmen überein.'}
+}
+const inputBindings=Symbol('frame inputs')
+function readOnlyPath(expression,scope){
+ const key=String(expression||'').trim().match(/^([a-z_]\w*)/i)?.[1]?.toLowerCase()
+ return !!key&&scope[inputBindings]?.has(key)
+}
+function frameArguments(child,bindings,parent,owner){
+ const values=Object.fromEntries(Object.entries(bindings||{}).map(([name,value])=>[name,resolve(value,parent)]))
+ const inputs=new Set()
+ for(const param of pageInterface(child)){
+  const key=Object.keys(values).find(name=>name.toLowerCase()===param.name.toLowerCase())||param.name
+  const expression=bindings?.[key]
+  const verdict=checkFrameBinding(param,expression,owner)
+  if(!values[key]||verdict.state==='invalid')values[key]='!unbound!'
+  if(param.direction==='INPUT'||readOnlyPath(expression,parent))inputs.add(param.name.toLowerCase())
+ }
+ values[inputBindings]=inputs
+ return values
+}
+function node(p,[name,type,declaredDims=[]],prefix){
+ const path=prefix?prefix+'.'+name:name
+ const shape=typeShape(type),fields=shape.fields,dims=[...declaredDims,...shape.dims]
  function leaf(box,n,k){
  if(fields.length)branch(box,n+' · '+type,d=>{btn(d,'↳ '+k,()=>choose(k));fields.forEach(f=>node(d,f,k))})
  else btn(box,n+' · '+type,()=>choose(k)).title=k
@@ -296,7 +409,7 @@ function node(p,[name,type,dims],prefix){
  else leaf(p,name,path)
 }
 function resolve(path,args){
- let s=(path||'').trim().replace(/(?<![.\w])\w+/g,k=>Object.hasOwn(args,k)?args[k]:k)
+ let s=(path||'').trim().replace(/(?<![.\w])\w+/g,k=>{const key=Object.keys(args).find(a=>a.toLowerCase()===k.toLowerCase());return key===undefined?k:args[key]})
  for(let i=0;i<8;i++){
  const next=s.replace(/\[([^\[\]]+)\]/g,(_,k)=>'['+(k.split(',').map(part=>{const token=part.trim();return db.constants?.[token.toLowerCase()]??valueAt(token)??token}).join(','))+']')
  if(next===s)break
@@ -330,7 +443,7 @@ function indicator(){
  $('disconnect').disabled=!live;$('connect').disabled=!!live&&!liveFailure
  $('connect').textContent=$('operate').checked?'Bedienbetrieb verbinden':'Live-Lesen aktivieren'
  $('net').disabled=$('port').disabled=!!live&&!liveFailure
- if(live)$('message').textContent=live.target+' · Version '+live.version+' · '+live.roots.length+' Symbole · '+live.allowed.length+' einzelne Schreibfreigaben · '+Object.keys(live.operations||{}).length+' importierte Bedienpfade'
+ if(live)$('message').textContent=live.target+' · Version '+live.version+' · '+live.roots.length+' Symbole · '+live.allowed.length+' einzelne Schreibfreigaben · '+Object.keys(live.operations||{}).length+' importierte Bedienpfade'+(live.catalog?' · '+live.catalog.count+' Online-Typen':live.catalogError?' · Online-Typkatalog nicht verfügbar':'')
  if(liveFailure)$('message').textContent=liveFailure
 }
 function monitor(){
@@ -375,8 +488,8 @@ $('connect').onclick=async()=>{
  $('connect').disabled=true;$('message').textContent='Router und Symboltabelle werden geprüft …'
  try{
  const net=$('net').value.trim(),port=Number($('port').value)
- const found=await api('connect',{net,port,operate:$('operate').checked})
- live=found;liveFailure='';liveToken++;lastData=Date.now();db.roots=found.roots
+ const found=await api('connect',{net,port,operate:$('operate').checked,includeTypes:!preview})
+ live=found;liveFailure='';liveToken++;lastData=Date.now();db.roots=found.roots;rebuildTypes()
  localStorage.setItem(targetKey,JSON.stringify({net,port}))
  sessionStorage.setItem(adsKey,JSON.stringify({session:live.session,allowed:live.allowed,pulses:live.pulses,holds:live.holds,operations:live.operations,target:live.target,version:live.version}))
  if(!preview)$('tree').click()
@@ -387,7 +500,7 @@ $('connect').onclick=async()=>{
 }
 $('disconnect').onclick=async()=>{
  try{await api('close')}catch{}
- liveToken++;live=null;liveFailure='';liveValues.clear();db.roots=offline;sessionStorage.removeItem(adsKey)
+ liveToken++;live=null;liveFailure='';liveValues.clear();db.roots=offline;rebuildTypes();sessionStorage.removeItem(adsKey)
  $('message').textContent='Getrennt · Simulation';monitor();indicator();list();draw()
 }
 const previousTarget=JSON.parse(localStorage.getItem(targetKey)||'null')
@@ -429,6 +542,7 @@ function canWrite(key,operation='write'){
 }
 async function submitValue(key,val,operation='write'){
  if(!live){
+  if(production)return
   const value=operation==='toggle'?!valueAt(key):val
   values.set(key,value);draw();status(key+' = '+value+' · simuliert')
   return
@@ -450,30 +564,75 @@ async function submitValue(key,val,operation='write'){
  }catch(error){status('ADS · '+error.message+' · '+key)}
  finally{pendingWrites.delete(key)}
 }
+const updateKey='twinvis.updates.'+project
+const updateDefaults={mode:'fixed',ms:300}
+let updateSettings=updateDefaults
+try{updateSettings={...updateDefaults,...JSON.parse(localStorage.getItem(updateKey)||'{}')}}catch{}
+let nextPoll,pollGeneration=0,notificationBackoff=false
+const notificationOwner=globalThis.crypto?.randomUUID?.()||String(Math.random())
+function schedulePoll(delay){
+ clearTimeout(nextPoll)
+ nextPoll=setTimeout(poll,delay??(updateSettings.mode==='notification'?(notificationBackoff?Math.max(700,updateSettings.ms):Math.min(updateSettings.ms,150)):updateSettings.ms))
+}
+$('updateMode').value=updateSettings.mode
+$('updateMs').value=updateSettings.ms
+function updatePolling(){
+ const ms=Math.min(2000,Math.max(100,Number($('updateMs').value)||300))
+ $('updateMs').value=ms
+ updateSettings={mode:$('updateMode').value,ms}
+ localStorage.setItem(updateKey,JSON.stringify(updateSettings))
+ pollGeneration++
+ schedulePoll(0)
+}
+$('updateMode').onchange=$('updateMs').onchange=updatePolling
+window.addEventListener('storage',e=>{
+ if(e.key!==updateKey||!e.newValue)return
+ const config=JSON.parse(e.newValue)
+ $('updateMode').value=config.mode;$('updateMs').value=config.ms
+ updateSettings=config;pollGeneration++;schedulePoll(0)
+})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedulePoll(0)})
 async function poll(){
- if(!live||adsBusy||liveFailure||document.hidden)return
- const token=liveToken
+ if(adsBusy)return
+ clearTimeout(nextPoll)
+ if(!live||liveFailure||document.hidden){schedulePoll();return}
+ const token=liveToken,generation=pollGeneration,config=updateSettings
  adsBusy=true
  try{
  const paths=[...new Set([watchPath,...dependencies])].filter(s=>symbolPattern.test(s))
  const next=new Map()
- for(let n=0;n<Math.max(1,paths.length);n+=300){
- const r=await api('read',{paths:paths.slice(n,n+300)})
- if(token!==liveToken)return
- for(const [k,v] of Object.entries(r.values))next.set(k,v)
+ let subscribed=0,fallback=0
+ const notification=config.mode==='notification'&&!!offline
+ const initial=notification?paths.slice(0,300):[]
+ if(notification){
+  const r=await api('read',{paths:initial,notificationMs:config.ms,notificationOwner})
+  if(token!==liveToken||generation!==pollGeneration)return
+  subscribed=r.notifications||0;fallback=r.fallback||0
+  notificationBackoff=subscribed===0
+  for(const [k,v] of Object.entries(r.values))next.set(k,v)
  }
- if(token!==liveToken)return
+ for(let n=initial.length;n<(notification?paths.length:Math.max(1,paths.length));n+=300){
+  const r=await api('read',{paths:paths.slice(n,n+300),notificationsOff:!notification&&n===0,notificationOwner})
+  if(token!==liveToken||generation!==pollGeneration)return
+  for(const [k,v] of Object.entries(r.values))next.set(k,v)
+ }
+ if(token!==liveToken||generation!==pollGeneration)return
  const changed=next.size!==liveValues.size||[...next].some(([k,v])=>v!==liveValues.get(k))
  liveValues=next;lastData=Date.now()
+ $('updateStatus').textContent=notification?subscribed+' Notifications · '+(fallback+paths.length-initial.length)+' zyklisch':config.ms+' ms · festes Intervall'
  if($('watched'))$('watched').textContent=String(next.get(watchPath)??'Kein Skalar oder Symbol fehlt')
  if(changed&&!desk.querySelector('input:focus,select:focus'))draw()
  if(!dirty&&!preview)status('ADS · '+live.target+' · '+next.size+' von '+paths.length+' Werten gelesen')
  }catch(e){
- if(token!==liveToken)return
+ if(token!==liveToken||generation!==pollGeneration)return
  liveFailure=e.message;liveValues.clear();indicator();draw();status('ADS getrennt · '+liveFailure)
- }finally{adsBusy=false}
+ if(production&&!desk.querySelector('.runtime-error'))el(desk,'div','SPS-Verbindung unterbrochen','runtime-error')
+ }finally{
+  adsBusy=false
+  schedulePoll(generation===pollGeneration?undefined:0)
+ }
 }
-setInterval(poll,900)
+schedulePoll()
 setInterval(()=>{
  if(live&&!liveFailure&&Date.now()-lastData>4500&&liveValues.size){
  liveValues.clear();draw();status('ADS · Werte veraltet')
@@ -526,6 +685,7 @@ function table(box,i,key,args,p){
  const row=btn(box,'',async()=>{
  if(preview&&index){
  if(live&&i.indexMode==='ADS'){
+  if(readOnlyPath(i.index,args))return
   const result=await submitValue(index,n)
   if(!result?.verified)return
  }
@@ -563,6 +723,7 @@ function table(box,i,key,args,p){
 
 function action(i,k){return i.actions?.find(a=>a[0]===k)?.[1]}
 function tapInteraction(box,key){
+ if(production&&!live)return
  if(live&&!canWrite(key,'press')){
   box.onclick=()=>submitValue(key,null,'pulse')
   return
@@ -633,6 +794,7 @@ function numericInput(text){
  return Math.round(parts.reduce((sum,p)=>sum+Number(p[1].replace(',','.'))*scale[p[2].toLowerCase()],0))
 }
 function interaction(box,i,key,args,parentPage){
+ if(readOnlyPath(i.command||i.bind,args)&&!i.localActions?.length&&!action(i,'Assign33')&&i.event!=='Seite öffnen')return
  const dest=pages.find(p=>p.name===(i.event==='Seite öffnen'?i.destination:action(i,'Assign33')))
  if(i.event==='Keine'||condition(i.disabledWhen,args))return
  if(i.event==='Wert setzen'&&key){box.onclick=()=>submitValue(key,/^true|false$/i.test(i.setValue)?i.setValue.toLowerCase()==='true':isNaN(Number(i.setValue))?i.setValue:Number(i.setValue));return}
@@ -717,7 +879,7 @@ function paint(parent,p,sx,sy,args,stack){
  if(i.image){
  const img=el(box,'img');img.src=i.image.startsWith('media/')?url('/'+i.image):'/'+i.image;img.alt=i.hint||''
  }else if(['Frame','TabControl'].includes(i.kind)&&child&&!stack.includes(child)&&stack.length<10){
- const local=Object.fromEntries(Object.entries(activeTab?.args||i.args).map(([k,v])=>[k,resolve(v,args)]))
+ const local=frameArguments(child,activeTab?.args||i.args,args,p)
  if(child.name==='JalousieBewegAnzeige'&&preview){
  const percent=valueAt(local.diActPos)
  box.classList.add('shutter')
@@ -737,7 +899,7 @@ function paint(parent,p,sx,sy,args,stack){
  }else if(i.kind==='Table')table(box,i,key,args,p)
  else if(i.kind==='ComboBoxInteger'&&Object.keys(i.options||{}).length){
  const select=el(box,'select')
- select.disabled=!preview||!canWrite(key)||condition(i.disabledWhen,args)
+ select.disabled=!preview||readOnlyPath(i.bind,args)||!canWrite(key)||condition(i.disabledWhen,args)
  el(select,'option','—').value=''
  for(const [id,title] of Object.entries(i.options))el(select,'option',title).value=id
  select.value=value??''
@@ -746,7 +908,7 @@ function paint(parent,p,sx,sy,args,stack){
  if(live)select.value=liveValues.get(key)??''
  }
  }else if(['SpinControl','ComboBoxInteger'].includes(i.kind)){
- const field=el(box,'input');field.type='number';field.min=i.min??'';field.max=i.max??'';field.step=i.step??1;field.disabled=!preview||!canWrite(key);field.value=value??''
+ const field=el(box,'input');field.type='number';field.min=i.min??'';field.max=i.max??'';field.step=i.step??1;field.disabled=!preview||readOnlyPath(i.bind,args)||!canWrite(key);field.value=value??''
  field.onchange=()=>{if(field.checkValidity())submitValue(key,Number(field.value));else field.reportValidity()}
  }else if(i.kind==='Histogram'){
  const samples=Array.from({length:db.constants?.cgvlparam_temphistomaxarr||288},(_,n)=>valueAt(key+'['+(n+1)+']'))
@@ -756,12 +918,12 @@ function paint(parent,p,sx,sy,args,stack){
  const chart=el(box,'canvas'),ctx=chart.getContext('2d')
  chart.width=800;chart.height=250
  const lo=Math.min(...numbers),hi=Math.max(...numbers)
- ctx.strokeStyle='#6be4c6';ctx.lineWidth=3;ctx.beginPath()
+ ctx.strokeStyle='#168b80';ctx.lineWidth=3;ctx.beginPath()
  samples.forEach((v,n)=>{if(Number.isFinite(v))ctx.lineTo(n*800/samples.length,230-190*(v-lo)/Math.max(.1,hi-lo))})
- ctx.stroke();ctx.fillStyle='white';ctx.font='20px Segoe UI';ctx.fillText(lo.toFixed(1)+' – '+hi.toFixed(1)+' °C',10,24)
+ ctx.stroke();ctx.fillStyle='#24394b';ctx.font='20px Segoe UI';ctx.fillText(lo.toFixed(1)+' – '+hi.toFixed(1)+' °C',10,24)
  }
  }else if(['Slider','Potentiometer360'].includes(i.kind)){
- const slider=el(box,'input');slider.type='range';slider.disabled=!preview||!canWrite(key)
+ const slider=el(box,'input');slider.type='range';slider.disabled=!preview||readOnlyPath(i.bind,args)||!canWrite(key)
  slider.min=i.min??i.props?.[1404881523]??0;slider.max=i.max??i.props?.[3837067714]??100;slider.step=i.step??i.props?.[440407611]??1;if(i.props?.['2640826223']==='VERTICAL')slider.className='vertical';slider.value=value??0;slider.oninput=()=>status(key+' = '+slider.value)
  slider.onchange=()=>submitValue(key,Number(slider.value))
  }else{
@@ -772,7 +934,7 @@ function paint(parent,p,sx,sy,args,stack){
  box.textContent=/%[-.\d]*[a-z]/i.test(t)?t.replace(/%[-.\d]*[a-z]/ig,format=>{
  const digits=format.match(/\.(\d+)f/i)
  return digits&&Number.isFinite(value)?value.toFixed(Math.min(12,+digits[1])):String(value??'—')
- }):(i.kind==='Button'||i.kind==='Checkbox')&&t?t:value??(t||i.hint||'')
+ }):(i.kind==='Button'||i.kind==='Checkbox'||i.activeWhen)&&t?t:value??(t||i.hint||'')
  }
  if(preview&&i.kind!=="Table")interaction(box,i,key,args,p)
  else if(!preview&&stack.length===1)box.onpointerdown=e=>move(e,i)
@@ -887,7 +1049,7 @@ function quickControls(panel,details){
  const v=el(row,'strong',String(value??'—')+(temp?' °C':''))
  const f=el(row,'input');f.type='range';f.title=key
  f.min=i.min??(temp?16:0);f.max=i.max??(temp?30:100);f.step=i.step??(temp?0.5:1)
- f.value=value??f.min;f.disabled=!canWrite(key)||condition(i.disabledWhen,args)
+ f.value=value??f.min;f.disabled=readOnlyPath(i.bind,args)||!canWrite(key)||condition(i.disabledWhen,args)
  f.oninput=()=>v.textContent=f.value+(temp?' °C':'')
  f.onchange=async()=>{await submitValue(key,Number(f.value));if(live)draw()}
  seen.add(key)
@@ -1056,7 +1218,8 @@ function inspect(){
  const wh=el(a,'div','','pair');field(wh,'B','w',100).title='Breite';field(wh,'H','h',40).title='Höhe'
  if(!selected){
  if(page.name.includes('Grundriss'))field(a,'Schnellzugriff','shortcuts',true)
- field(a,'Hintergrund','fill','#202c3c','color')
+ field(a,'Hintergrund','fill','#f5f8fa','color')
+ btn(a,'Schnittstelle bearbeiten',()=>editInterface(page))
  btn(a,'Ebenen anzeigen · '+page.items.length,()=>{pane='';$('layers').click()})
  const info=group('Seiteninhalt')
  for(const item of page.items)btn(info,item.alias||item.targets?.[0]||item.text||item.kind,()=>{select(item);draw()})
@@ -1108,14 +1271,31 @@ function inspect(){
  for(const cell of page.items.filter(t=>t.tableOwner===i.id))btn(data,'Zelle · '+cell.bind.split('.').at(-1),()=>select(cell))
  }
  if(['Frame','TabControl'].includes(i.kind)){
- field(data,'Unterseite',0,'',['',...pages.map(a=>a.name)],i.targets)
- for(const k of Object.keys(i.args))field(data,k,k,'','bind',i.args)
- btn(data,'＋ Parameter',()=>{const k=prompt('Parametername');if(k&&/^[a-zA-Z]\w*$/.test(k)){snapshot();i.args[k]='';inspect()}})
- btn(data,'Unterseite öffnen',()=>{const child=pages.find(p=>p.name===i.targets[0]);if(child)openPage(child)})
+ const targetField=field(data,'Unterseite',0,'',['',...pages.map(a=>a.name)],i.targets)
+ targetField.addEventListener('change',()=>inspect())
+ const child=pages.find(p=>p.name===i.targets[0])
+ if(child){
+  const declared=pageInterface(child)
+  for(const param of declared){
+   const input=field(data,param.name,param.name,'','bind',i.args)
+   input.title=param.direction+' '+iecType(param.type,param.dims)
+   const check=el(data,'small','','binding-check')
+   const update=()=>{
+    const verdict=checkFrameBinding(param,input.value,page)
+    check.textContent=verdict.text
+    check.dataset.state=verdict.state
+   }
+   input.addEventListener('input',update);input.addEventListener('change',update);update()
+  }
+  for(const name of Object.keys(i.args))if(!declared.some(p=>p.name.toLowerCase()===name.toLowerCase()))
+   field(data,name,name,'','bind',i.args).title='Vorhandene Verknüpfung'
+  btn(data,'Unterseite öffnen',()=>openPage(child))
+  btn(data,'Schnittstelle der Unterseite',()=>{openPage(child);editInterface(child)})
+ }
  }
  const style=group('Darstellung')
- field(style,'Fläche','fill','#31465a','color');field(style,'Textfarbe','color','#e6eff9','color')
- field(style,'Rahmen','stroke','#52677e','color');field(style,'Linienstärke','border',1)
+ field(style,'Fläche','fill','#ffffff','color');field(style,'Textfarbe','color','#24394b','color')
+ field(style,'Rahmen','stroke','#c2d0db','color');field(style,'Linienstärke','border',1)
  field(style,'Eckradius','radius',5);field(style,'Deckkraft %','alpha',100)
  field(style,'Schrift','font','Segoe UI',['Segoe UI','Arial','Consolas','Verdana','Georgia'])
  field(style,'Schriftgröße','size',14);field(style,'Fett','bold',false);field(style,'Kursiv','italic',false);field(style,'Ausrichtung','align','center',['left','center','right'])
@@ -1194,12 +1374,190 @@ $('publish').onclick=async()=>{
  try{
   const release=await request('/publish',{revision,start:$('startPage').value})
   $('projectMessage').textContent='Version '+release.revision+' veröffentlicht.'
-  $('openPublished').href=url('/run',{published:'1',kiosk:'1'})
+  $('openPublished').href=url('/runtime')
   $('openPublished').hidden=false
  }catch(error){$('projectMessage').textContent=error.message}
 }
-$('openPublished').href=url('/run',{published:'1',kiosk:'1'})
+$('openPublished').href=url('/runtime')
 $('openPublished').onclick=()=>{if(!live)sessionStorage.removeItem(adsKey)}
+$('launchRuntime').onclick=async()=>{
+ try{
+  await request('/runtime/launch',{session:live?.session})
+  $('projectMessage').textContent='Runtime im Vollbild gestartet.'
+ }catch(error){$('projectMessage').textContent=error.message}
+}
+function addParameterRow(parameter={name:'',type:'BOOL',dims:[],direction:'IN_OUT'}){
+ const row=el($('interfaceRows'),'div','','parameter-row')
+ const name=el(el(row,'label','Name'),'input')
+ name.value=parameter.name;name.placeholder='z. B. Aktor'
+ const kind=el(el(row,'label','Datentyp'),'input')
+ kind.value=iecType(parameter.type,parameter.dims);kind.setAttribute('list','parameterTypes')
+ const typeButton=btn(kind.parentElement,'Auswählen …',()=>openParameterTypes(kind))
+ typeButton.type='button';typeButton.setAttribute('aria-label','Datentyp auswählen')
+ const direction=el(el(row,'label','Zugriff'),'select')
+ for(const [code,label] of [['INPUT','Eingang · lesen'],['IN_OUT','Lesen und schreiben'],['OUTPUT','Ausgang · schreiben']])
+  el(direction,'option',label).value=code
+ direction.value=parameter.direction
+ const remove=btn(row,'×',()=>row.remove())
+ remove.type='button';remove.setAttribute('aria-label','Parameter entfernen')
+ return name
+}
+function parameterTypes(){
+ const groups=[
+  ['Eigene und importierte DUTs',Object.keys(db.dut||{})],
+  ['Online-Typen',Object.keys(live?.catalog?.types||{}).concat(Object.keys(live?.catalog?.typeShapes||{}))],
+  ['TMC-Typen',Object.keys(db.types||{}).concat(Object.keys(db.typeShapes||{}))],
+  ['Grundtypen',['BOOL','BYTE','WORD','DWORD','INT','UINT','DINT','UDINT','REAL','LREAL','TIME','STRING','WSTRING']]
+ ]
+ const used=new Set()
+ return groups.map(([label,types])=>[label,types.filter(type=>{
+  const key=type.toLowerCase()
+  if(used.has(key))return false
+  used.add(key);return true
+ }).sort((a,b)=>a.localeCompare(b))])
+}
+function renderParameterTypes(){
+ const dialog=$('parameterTypeDialog'),listBox=$('parameterTypeList')
+ const query=$('parameterTypeSearch').value.trim().toLowerCase()
+ listBox.replaceChildren()
+ for(const [label,types] of parameterTypes()){
+  const matches=types.filter(type=>type.toLowerCase().includes(query))
+  if(!matches.length)continue
+  el(listBox,'div',label,'group')
+  for(const name of matches){
+   const b=btn(listBox,name,()=>{dialog.selectedType=name;renderParameterTypes()},
+    name===dialog.selectedType?'active':'')
+   b.title=name
+  }
+ }
+ if(!listBox.children.length)el(listBox,'p','Keine passenden Typen')
+ const details=$('parameterTypeDetails')
+ details.replaceChildren()
+ const name=dialog.selectedType
+ $('applyParameterType').disabled=!name
+ if(!name){el(details,'p','Wähle einen Typ, um seine Felder zu sehen.');return}
+ el(details,'strong',name)
+ const shape=typeShape(name)
+ if(shape.dims.length)el(details,'p','Arraygrenzen: '+shape.dims.map(([lo,n])=>lo+' bis '+(lo+n-1)).join(', '))
+ for(const [field,type,dims] of shape.fields)el(details,'code',field+' : '+iecType(type,dims))
+ if(!shape.fields.length&&!shape.dims.length)el(details,'p','Keine Strukturfelder')
+}
+function openParameterTypes(input){
+ const dialog=$('parameterTypeDialog')
+ dialog.targetInput=input
+ dialog.selectedType=parameterTypes().some(([,types])=>types.includes(input.value))?input.value:''
+ $('parameterTypeSearch').value=''
+ $('parameterTypeMessage').textContent=''
+ renderParameterTypes()
+ dialog.showModal();$('parameterTypeSearch').focus()
+}
+$('parameterTypeSearch').oninput=renderParameterTypes
+$('applyParameterType').onclick=()=>{
+ const dialog=$('parameterTypeDialog')
+ if(dialog.selectedType&&dialog.targetInput?.isConnected)dialog.targetInput.value=dialog.selectedType
+ dialog.close()
+}
+for(const id of ['interfaceDutFiles','interfaceDutFolder'])$(id).onchange=e=>void loadDut([...e.target.files],$('parameterTypeMessage'))
+function formDeclaration(){
+ const blocks=new Map()
+ for(const row of $('interfaceRows').children){
+  const [name,kind,direction]=row.querySelectorAll('input,select')
+  if(!name.value.trim()||!kind.value.trim())throw Error('Für jeden Parameter Name und Typ angeben.')
+  if(!/^[a-z_]\w*$/i.test(name.value.trim())||/[;\r\n]/.test(kind.value))throw Error('Name oder Typ ist ungültig.')
+  if(!blocks.has(direction.value))blocks.set(direction.value,[])
+  blocks.get(direction.value).push('    '+name.value.trim()+' : '+kind.value.trim()+';')
+ }
+ return [...blocks].map(([direction,rows])=>'VAR_'+direction+'\n'+rows.join('\n')+'\nEND_VAR').join('\n\n')
+}
+function editInterface(target){
+ const editor=$('interfaceDialog')
+ editor.targetPage=target
+ $('interfaceTitle').textContent='Seitenschnittstelle · '+target.name
+ $('interfaceSource').value=pageInterfaceSource(target)
+ $('interfaceAdvanced').open=false
+ $('interfaceRows').replaceChildren()
+ $('parameterTypes').replaceChildren()
+ for(const t of new Set(['BOOL','INT','DINT','REAL','LREAL','TIME','STRING',...Object.keys(db.types||{}),...Object.keys(db.dut||{}),...Object.keys(live?.catalog?.types||{})]))
+  el($('parameterTypes'),'option',t)
+ for(const parameter of pageInterface(target))addParameterRow(parameter)
+ $('interfaceMessage').textContent=''
+ editor.showModal()
+}
+$('addParameter').onclick=()=>addParameterRow().focus()
+$('interfaceAdvanced').ontoggle=()=>{
+ const advanced=$('interfaceAdvanced')
+ $('interfaceRows').hidden=advanced.open;$('addParameter').hidden=advanced.open
+ if(advanced.open&&$('interfaceRows').children.length)try{$('interfaceSource').value=formDeclaration()}catch{}
+ else if(!advanced.open&&$('interfaceDialog').open&&$('interfaceSource').value.trim()){
+  const source=$('interfaceSource').value
+  request('/interface/parse',{source}).then(result=>{
+   if(advanced.open||!$('interfaceDialog').open||source!==$('interfaceSource').value)return
+   $('interfaceRows').replaceChildren()
+   for(const parameter of result.parameters)addParameterRow(parameter)
+  }).catch(error=>{$('interfaceMessage').textContent=error.message})
+ }
+}
+$('saveInterface').onclick=async()=>{
+ const target=$('interfaceDialog').targetPage
+ try{
+  const source=$('interfaceAdvanced').open?$('interfaceSource').value:formDeclaration()
+  const result=await request('/interface/parse',{source})
+  if(page!==target)return
+  snapshot()
+  target.interface=result.parameters;target.interfaceSource=source
+  pathChecks.clear()
+  $('interfaceDialog').close();inspect();list();draw()
+ }catch(error){$('interfaceMessage').textContent=error.message}
+}
+function iecType(type,dims=[]){
+ return dims.length?'ARRAY['+dims.map(([lo,n])=>lo+'..'+(lo+n-1)).join(', ')+'] OF '+type:type
+}
+function formatDut(name,definition){
+ if(definition.fields){
+  return 'TYPE '+name+' :\nSTRUCT'+(definition.base?' EXTENDS '+definition.base:'')+'\n'+
+   definition.fields.map(([member,type,dims])=>'    '+member+' : '+iecType(type,dims)+';').join('\n')+
+   '\nEND_STRUCT\nEND_TYPE'
+ }
+ if(definition.enum)return 'TYPE '+name+' : ('+definition.enum.map(([key,value])=>key+' := '+value).join(', ')+') '+definition.alias[0]+';\nEND_TYPE'
+ return 'TYPE '+name+' : '+iecType(...definition.alias)+';\nEND_TYPE'
+}
+function dutChoices(selectedName=''){
+ const picker=$('dutChoice')
+ picker.replaceChildren()
+ el(picker,'option','Neuer Typ').value=''
+ for(const name of Object.keys(db.dut||{}).sort((a,b)=>a.localeCompare(b)))el(picker,'option',name)
+ picker.value=selectedName
+}
+$('dutChoice').onchange=()=>{
+ const name=$('dutChoice').value
+ $('dutSource').value=name?formatDut(name,db.dut[name]):'TYPE ST_Beispiel :\nSTRUCT\n    Wert : REAL;\nEND_STRUCT\nEND_TYPE'
+}
+$('newDut').onclick=()=>{
+ dutChoices()
+ $('dutChoice').onchange()
+ $('dutMessage').textContent=''
+ $('dutDialog').showModal()
+}
+async function loadDut(files,message){
+ const send=files.filter(file=>/\.(tcdut|dut|st)$/i.test(file.name))
+ if(!send.length){message.textContent='Keine DUT-Dateien gefunden';return}
+ try{
+  const result=await request('/types/dut',{files:await Promise.all(send.map(async file=>({name:file.name,text:await file.text()})))})
+  db.dut=result.dut;rebuildTypes();message.textContent=result.names.length+' DUT-Typen gespeichert';list();inspect()
+  if($('parameterTypeDialog').open){
+   $('parameterTypeDialog').selectedType=result.names[0]
+   $('parameterTypeSearch').value=''
+   renderParameterTypes()
+  }
+ }catch(error){message.textContent=error.message}
+}
+for(const id of ['dutFiles','dutFolder'])$(id).onchange=e=>void loadDut([...e.target.files],$('projectMessage'))
+$('saveDut').onclick=async()=>{
+ try{
+  const result=await request('/types/dut',{files:[{name:'Editor',text:$('dutSource').value}]})
+  db.dut=result.dut;rebuildTypes();dutChoices(result.names[0]);$('dutMessage').textContent=result.names.join(', ')+' gespeichert';list();inspect()
+ }catch(error){$('dutMessage').textContent=error.message}
+}
 $('importTypes').onchange=async()=>{
  const file=$('importTypes').files[0]
  if(!file)return
@@ -1266,3 +1624,10 @@ if(project!=='homeautomation'&&!preview)request('/projects',undefined,false).the
  if(found){$('projectButton').textContent=found.name;document.title=found.name+' · TwinVis Studio'}
 }).catch(()=>{})
 arrange();new ResizeObserver(draw).observe(desk);openPage(page)
+if(production&&offline&&!live)request('/runtime/connect',{}).then(connection=>{
+ if(!connection.session)return
+ live=connection;liveToken++;lastData=Date.now();liveFailure='';draw();schedulePoll(0)
+}).catch(error=>{
+ const notice=el(desk,'div',error.message,'runtime-error')
+ notice.setAttribute('role','alert')
+})
