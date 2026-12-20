@@ -1,3 +1,5 @@
+import {themes,widgets,readWidget,measurement,drawGauge} from './widgets.js'
+
 const $=id=>document.getElementById(id)
 function el(p,tag,t='',cls=''){
  const e=document.createElement(tag);e.className=cls;e.textContent=t;p.append(e);return e
@@ -34,6 +36,8 @@ const values=new Map(),undos=[]
 const offlineTypes=new Map((db.roots||[]).map(root=>[root[0].toLowerCase(),root]))
 const draftKey='twinvis.draft.'+project,targetKey='twinvis.target.'+project,adsKey='twinvis.ads.'+project
 let pages=release?.pages||(draft&&sessionStorage.getItem(draftKey)?JSON.parse(sessionStorage.getItem(draftKey)):changes.pages||structuredClone(base))
+const settings=release?.settings||(draft?JSON.parse(sessionStorage.getItem(draftKey+'.settings')||'{}'):changes.settings)||{}
+const library=()=>[...widgets,...(settings.tools||[])]
 let page=pages.find(p=>p.name===decodeURIComponent(location.hash.slice(1)))||pages.find(p=>p.name===(release?.start||'Vis_EGGrundriss'))||pages[0]
 let revision=changes.revision||0,selected,target=false,bindKey='bind',scale
 for(let n=1;n<=12;n++)values.set('GVL_Visu.fbVisuPage['+n+'].Q_stVisuPageButton.sText','Demo '+n)
@@ -280,10 +284,10 @@ async function saveProject(){
  $('save').disabled=true
  saving=(async()=>{
   try{
-   const snapshot=JSON.stringify({revision:revision+1,pages,merged})
+   const snapshot=JSON.stringify({revision:revision+1,pages,merged,settings})
    const response=await fetch(url('/changes.json'),{method:'POST',body:snapshot})
    if(!response.ok)throw Error(response.status===409?'Versionskonflikt · Speichern abgebrochen':'Speichern fehlgeschlagen')
-   dirty=snapshot!==JSON.stringify({revision:revision+1,pages,merged})
+   dirty=snapshot!==JSON.stringify({revision:revision+1,pages,merged,settings})
    revision++;merged=false;status('Gespeichert · Version '+revision)
    if(live?.operationMode==='project'){
     try{
@@ -307,7 +311,7 @@ if(!db.roots)$('run').hidden=true;$('run').textContent='Editor'
  s.onchange=()=>openPage(pages[s.selectedIndex])
  if(draft&&window.opener)$('run').onclick=e=>{e.preventDefault();window.close()}
 }else $('run').onclick=e=>{
- e.preventDefault();if(!live)sessionStorage.removeItem(adsKey);sessionStorage.setItem(draftKey,JSON.stringify(pages));window.open(url('/run',{draft:'1'})+location.hash,'_blank')
+ e.preventDefault();if(!live)sessionStorage.removeItem(adsKey);sessionStorage.setItem(draftKey,JSON.stringify(pages));sessionStorage.setItem(draftKey+'.settings',JSON.stringify(settings));window.open(url('/run',{draft:'1'})+location.hash,'_blank')
 }
 $('new').onclick=()=>{
  const name=prompt('Seitenname')?.trim()
@@ -315,13 +319,23 @@ $('new').onclick=()=>{
  dirty=true;redos.length=0;undos.push([null,pages.length]);pages.push({name,folder:pageFolder(page),w:1280,h:800,items:[]});openPage(pages.at(-1))
 }
 const controlDesigns={Drehschalter:'RotarySwitch',Wippschalter:'Button',Drucktaster:'PushSwitch',Leuchttaster:'PushSwitch'}
-kinds.RotarySwitch='Drehschalter'
-function add(kind,x,y,design=''){
+Object.assign(kinds,{RotarySwitch:'Drehschalter',Gauge:'Rundinstrument',SignalLamp:'Signallampe',DigitalDisplay:'Digitalanzeige',Level:'Füllstand',Drawer:'Klapppanel'})
+function applyTheme(){
+ document.body.dataset.theme=themes.includes(settings.theme)?settings.theme:'Modern'
+ $('projectTheme').value=document.body.dataset.theme
+}
+function add(kind,x,y,preset=null,binding=''){
+ const kindSize={Gauge:[280,230],Level:[130,200],Drawer:[360,250],Table:[420,300]}
+ const [defaultWidth,defaultHeight]=kindSize[kind]||[220,60]
  snapshot()
- const w=Math.min(page.w,kind==='Table'?420:220),h=Math.min(page.h,kind==='Table'?300:60)
+ const w=Math.min(page.w,defaultWidth),h=Math.min(page.h,defaultHeight)
  const i={id:crypto.randomUUID(),kind,x:x??Math.round((page.w-w)/2),y:y??Math.round((page.h-h)/2),w,h,text:['Table','Frame','Image'].includes(kind)?'':kinds[kind],bind:'',size:18,targets:[],args:{},start:1,count:8,index:''}
  if(kind==='Button'||kind==='Checkbox')i.event='Umschalten'
- if(design){i.design=design;i.text=design}
+ if(preset){
+  Object.assign(i,preset.config)
+  i.text=preset.name;i.toolVersion=preset.version
+ }
+ if(binding)i.bind=binding
  page.items.push(i);select(i);draw()
 }
 for(const [k,v] of Object.entries(kinds))el($('tool'),'option',v).value=k
@@ -368,17 +382,46 @@ function list(){
  }return
  }
  if(pane==='tools'){
- el(root,'div','Schalter mit Rückmeldung','group')
- for(const [design,kind] of Object.entries(controlDesigns)){
-  if(!design.toLowerCase().includes(q))continue
-  const preset=btn(root,design,()=>add(kind,undefined,undefined,design),'preset')
-  preset.dataset.design=design
-  preset.draggable=true;preset.ondragstart=e=>e.dataTransfer.setData('text/twinvis',design)
+ const tools=library().filter(widget=>(widget.name+' '+widget.category+' '+widget.help).toLowerCase().includes(q))
+ const grouped=new Map()
+ for(const widget of tools){
+  const key=widget.group?widget.category+' / '+widget.group:widget.category
+  if(!grouped.has(key))grouped.set(key,[])
+  grouped.get(key).push(widget)
  }
- el(root,'div','Grundelemente','group')
+ for(const [category,entries] of grouped){
+  const section=el(root,'details','','toolCategory')
+  el(section,'summary',category)
+  section.open=!!q||category==='Schalten'||category==='Messinstrumente'
+  for(const entry of entries){
+   const preset=btn(section,entry.name,()=>add(entry.kind,undefined,undefined,entry),'preset')
+   preset.title=entry.help
+   if(entry.config.design)preset.dataset.design=entry.config.design
+   preset.draggable=true
+   preset.ondragstart=e=>e.dataTransfer.setData('text/twinvis-widget',entry.id+'@'+entry.version)
+   el(section,'p',entry.help,'toolHelp')
+  }
+ }
+ const basics=el(root,'details','','toolCategory')
+ el(basics,'summary','Grundelemente');basics.open=!!q
  for(const [k,v] of Object.entries(kinds))if((v+k).toLowerCase().includes(q)){
- const b=item(v,()=>add(k),false,'plus');b.draggable=true;b.ondragstart=e=>e.dataTransfer.setData('text/twinvis',k)
- }return
+  const b=btn(basics,v,()=>add(k));b.draggable=true;b.ondragstart=e=>e.dataTransfer.setData('text/twinvis',k)
+ }
+ const label=el(root,'label','Werkzeug importieren','toolImport')
+ const input=el(label,'input')
+ input.type='file';input.accept='.tvtool,.json,application/json'
+ input.onchange=async()=>{
+  try{
+   const file=input.files[0]
+   if(!file||file.size>128000)throw Error('Eine .tvtool-Datei bis 128 KB auswählen.')
+   const tool=readWidget(JSON.parse(await file.text()))
+   if(library().some(entry=>entry.id===tool.id&&entry.version===tool.version))throw Error('Diese Werkzeugversion ist bereits vorhanden.')
+   settings.tools=[...(settings.tools||[]),tool];dirty=true
+   status(tool.name+' importiert · zum Übernehmen speichern')
+   list()
+  }catch(error){status(error.message)}
+ }
+ return
  }
  if(!live&&!db.roots.length){
   el(root,'p','Verbinde eine SPS, um den Variablenbaum zu laden.','fieldHint')
@@ -542,7 +585,11 @@ function node(p,[name,type,declaredDims=[]],prefix){
  const shape=typeShape(type),fields=shape.fields,dims=[...declaredDims,...shape.dims]
  function leaf(box,n,k){
  if(fields.length)branch(box,n+' · '+type,d=>{btn(d,'↳ '+k,()=>choose(k));fields.forEach(f=>node(d,f,k))})
- else btn(box,n+' · '+type,()=>choose(k)).title=k
+ else{
+ const variable=btn(box,n+' · '+type,()=>choose(k))
+ variable.title=k;variable.draggable=true
+ variable.ondragstart=e=>e.dataTransfer.setData('text/twinvis-binding',JSON.stringify({path:k,type}))
+ }
  }
  function array(box,i,ix){
  const [lo,len]=dims[i]
@@ -877,6 +924,20 @@ function condition(expr,args){
  return /^true$/i.test(s)||!!valueAt(resolve(s,args))
 }
 function hidden(i,args){return condition(i.hidden,args)}
+function plcColor(value){
+ return Number.isInteger(value)?'#'+(value&0xffffff).toString(16).padStart(6,'0'):''
+}
+function contrastingText(color){
+ const rgb=color.slice(1).match(/../g).map(hex=>{
+  const v=parseInt(hex,16)/255
+  return v<=.04045?v/12.92:((v+.055)/1.055)**2.4
+ })
+ return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722>.179?'#000000':'#ffffff'
+}
+function tableColorFields(item){
+ return Object.values(item.props||{}).filter(value=>typeof value==='string'&&value.startsWith(item.bind+'[INDEX].'))
+  .map(value=>value.slice(value.lastIndexOf('.')+1))
+}
 function table(box,i,key,args,p){
  const index=resolve(i.index,args)
  const adsIndex=live&&i.indexMode==='ADS'
@@ -884,6 +945,11 @@ function table(box,i,key,args,p){
  const templates=p.items.filter(t=>t.tableOwner===i.id)
  let cols=i.columns?i.columns.split(',').map(s=>s.trim()).filter(Boolean):[...new Set(Object.values(i.props||{}).filter(x=>x.startsWith(i.bind+'[INDEX].')).map(x=>x.split('[INDEX].')[1]).filter(x=>/^\w+$/.test(x)))]
  const titles={sName:'Name',sState:'Status',bStatusError:'Fehler',bStatusEin:'Ein',sParamName:'Parameter',bStatusFahre:'Fahrt',iStatusZeitwegProz:'Pos. %',lrActTemp:'Ist °C',lrActHumi:'rF %',iStatusDimm:'Dimmung',bBewegungErkannt:'Bewegung',bFreigabeBewegung:'Freigabe',bBewegungTempOff:'Beweg. aus',bStatusBoost:'Boost',sText:'Meldung',sZeitstempel:'Zeit',sBereich:'Bereich',sMeldTxt:'Meldung',bParam_Bool:'Bool',tParam_Time:'Zeit',iParam_Int:'Int',lrParam_Lreal:'Real',diParam_Dint:'Dint',lrUniStatus1:'Wert 1',bUniStatus1:'Status 1'}
+ const fields=new Set(tableColorFields(i))
+ const textField=i.rowTextColor|| (fields.has('dwTextColor')?'dwTextColor':fields.has('nColor')?'nColor':'')
+ const fillField=i.rowBackground|| (fields.has('dwBackgroundColor')?'dwBackgroundColor':fields.has('dwFarbe')?'dwFarbe':'')
+ const messageColumn=i.colorColumn|| (fields.has('nColor')?'sMeldTxt':fields.has('dwFarbe')?'sText':'')
+ if(textField||fillField)box.classList.add('plcColors')
  const relay=/^\.?stLEDRelaisStatus$/i.test(i.bind)
  if(!i.columns){
  if(relay)cols=['sState','bStatusError','bStatusEin','bBewegungErkannt','bFreigabeBewegung','bBewegungTempOff'].filter(n=>cols.includes(n))
@@ -929,15 +995,22 @@ function table(box,i,key,args,p){
  if(click)cell.onclick=e=>{e.stopPropagation();click(e)}
  }
  }
- rows.push([row,names])
+ rows.push([row,names,key+'['+n+']'])
  }
  function visible(){
  const first=Math.max(0,Math.floor(box.scrollTop/(rows[0]?.[0].offsetHeight||25))-1)
- for(const [row,names] of rows.slice(first,first+50))names.forEach((name,j)=>{
+ for(const [row,names,rowPath] of rows.slice(first,first+50)){
+ const fill=fillField?plcColor(valueAt(rowPath+'.'+fillField)):''
+ const color=textField?plcColor(valueAt(rowPath+'.'+textField)):''
+ names.forEach((name,j)=>{
+ const paintCell=!messageColumn||cols[j]===messageColumn
  let v=valueAt(name)
  if(!live&&(name.endsWith('.sName')||relay&&name.endsWith('.sState')))v??=db.labels?.[name.slice(0,name.lastIndexOf('.'))]
  if(typeof v==='number'&&!Number.isInteger(v))v=v.toFixed(2)
  const cell=row.children[1+j],column=cols[j]
+ cell.classList.toggle('plcColor',paintCell&&!!(color||fill))
+ cell.style.backgroundColor=paintCell?fill:''
+ cell.style.color=paintCell?(color||(fill&&contrastingText(fill))):''
  if(typeof v==='boolean'&&!cell.classList.contains('editable')){
   const alert=/error|alarm|fehler|störung|tempoff/i.test(column||'')
   const power=/^(?:bStatusEin|Running|Enabled)$/i.test(column||'')
@@ -953,7 +1026,8 @@ function table(box,i,key,args,p){
  }
  })
  }
- visible();box.onscroll=()=>{if(box.isConnected)visible()}
+ }
+ visible();box.onscroll=()=>{if(box.isConnected){visible();refreshBindings()}}
 }
 
 function action(i,k){return i.actions?.find(a=>a[0]===k)?.[1]}
@@ -1110,28 +1184,60 @@ function interaction(box,i,key,args,parentPage){
  else if(key)box.onclick=()=>status(key+' · '+(valueAt(key)??'kein Wert'))
  else if(i.actions?.length)box.onclick=()=>status('Aktion nicht simuliert · '+i.id)
 }
+const responsive=page=>['Raster','Zeile','Spalte'].includes(page.layout)
+function flowLayout(page,width){
+ const gap=12,padding=16,content=Math.max(1,width-2*padding)
+ const configured=Math.max(1,Math.min(8,Number(page.columns)||3))
+ const minWidth=Math.max(96,Number(page.cardWidth)||230)
+ const capacity=Math.max(1,Math.floor((content+gap)/(minWidth+gap)))
+ const count=page.layout==='Spalte'?1:page.layout==='Zeile'?capacity:Math.min(capacity,configured)
+ const columns=Math.min(count,Math.max(1,page.items.filter(item=>!item.tableOwner).length))
+ const cellWidth=(content-(columns-1)*gap)/columns
+ const positions=new Map()
+ let x=0,y=padding,rowHeight=0
+ for(const item of page.items){
+  if(item.tableOwner)continue
+  const height=Math.max(item.h,44)
+  positions.set(item.id,{x:padding+x*(cellWidth+gap),y,w:cellWidth,h:height})
+  rowHeight=Math.max(rowHeight,height)
+  x++
+  if(x===columns){x=0;y+=rowHeight+gap;rowHeight=0}
+ }
+ return {positions,height:y+rowHeight+padding}
+}
 function paint(parent,p,sx,sy,args,stack){
+ const flow=responsive(p)?flowLayout(p,p.w*sx):null
+ if(flow){
+  parent.classList.add('flowLayout')
+  if(parent!==canvas)parent.style.overflowY='auto'
+  sx=sy=1
+ }
  const functions=preview&&project==='homeautomation'&&p.name==='AufrufFunktionen'
  const cards=functions?p.items.filter(item=>item.targets?.[0]==='FrameFunktion'):[]
  for(const original of p.items){
- let i=original
+ let i=flow?.positions.has(original.id)?{...original,...flow.positions.get(original.id)}:original
  const slot=cards.indexOf(original)
  if(slot>=0&&cards.length<=10){
   i={...original,x:30+slot%5*375,y:137+Math.floor(slot/5)*388,w:355,h:349}
  }
- if(i.tableOwner||i!==selected&&hidden(i,args))continue
+ if(i.tableOwner||original!==selected&&hidden(i,args))continue
  if(preview&&p.name.includes('Grundriss')&&i.kind==='Rectangle'&&/^Taster Ausblenden$/i.test(i.text))continue
  const key=resolve(i.bind||(i.kind==="DipSwitch"?i.props?.[743958181]:""),args)
  let value=valueAt(key)
  if(key.endsWith('.sName')&&(!live||p.name==='FrameFunktion'))value??=db.labels?.[key.slice(0,-6)]
- const box=el(parent,'div','', 'item '+i.kind+(selected===i?' selected':''))
- box.model=i;geometry(box,i,sx,sy)
+ const box=el(parent,'div','', 'item '+i.kind+(selected===original?' selected':''))
+ box.model=original;geometry(box,i,sx,sy)
+ if(themes.includes(i.theme))box.dataset.theme=i.theme
  if(preview&&i.kind==='DipSwitch'&&p.name.includes('Grundriss')){
   Object.assign(box.style,{left:1690*sx+'px',top:893*sy+'px',width:200*sx+'px',height:54*sy+'px',fontSize:Math.max(9,20*sy)+'px'})
  }
  if(preview&&p.name==='FrameFktTaste'&&['PushSwitch','RotarySwitch'].includes(i.kind))box.dataset.design=i.kind==='PushSwitch'?'Drucktaster':'Drehschalter'
  const indicator=i.activeWhen||i.props?.['1999528970']
- if(indicator&&indicator!=='<toggle/tap variable>'&&condition(indicator,args))box.style.background=i.activeFill||'#12665e'
+ if(indicator&&indicator!=='<toggle/tap variable>'&&condition(indicator,args)){
+  const fill=i.activeFill||'#12665e'
+  box.style.background=fill
+  if(/^#[0-9a-f]{6}$/i.test(fill))box.style.color=contrastingText(fill)
+ }
  for(const [code,style] of [['401380312','background'],['654395497','color']]){
  const field=i.props?.[code]
  if(!field)continue
@@ -1148,7 +1254,7 @@ function paint(parent,p,sx,sy,args,stack){
  const child=pages.find(a=>a.name===(activeTab?.target||i.targets?.[0]))
  if(i.image){
  const img=el(box,'img');img.src=i.image.startsWith('media/')?url('/'+i.image):'/'+i.image;img.alt=i.hint||''
- }else if(['Frame','TabControl'].includes(i.kind)&&child&&!stack.includes(child)&&stack.length<10){
+ }else if(['Frame','TabControl','Drawer'].includes(i.kind)&&child&&!stack.includes(child)&&stack.length<10){
  const local=frameArguments(child,activeTab?.args||i.args,args,p)
  if(project==='homeautomation'&&/^Vis_(EG|OG)Grundriss$/.test(p.name)&&/^BTN_(Licht|Dimm)_/.test(child.name)){
   const feedback=local.stLEDRelaisStatus||local.stLEDDimmStatus
@@ -1157,12 +1263,30 @@ function paint(parent,p,sx,sy,args,stack){
    box.classList.toggle('light-fault',valueAt(feedback+'.bStatusError')===true)
   }
  }
- if(child.name==='JalousieBewegAnzeige'&&preview){
+ if(i.kind==='Drawer'){
+  const frame=el(box,'div','','drawerContent')
+  const collapse=collapsible(box,frame,'drawer/'+p.name+'/'+i.id+'/'+Object.values(local).join('|'),i.text||'Details',i.openInitially??true)
+  frame.style.top='32px'
+  paint(frame,child,i.w*sx/child.w,Math.max(1,i.h*sy-32)/child.h,local,[...stack,child])
+  if(!preview)collapse.tabIndex=-1
+ }else if(child.name==='JalousieBewegAnzeige'&&preview){
  const percent=valueAt(local.diActPos)
  box.classList.add('shutter')
  const slats=el(box,'div')
  slats.style.height=Number.isFinite(percent)?Math.max(0,Math.min(100,percent))+'%':'0'
  el(box,'span',Number.isFinite(percent)?percent+' %':'—')
+ }else if(preview&&project==='homeautomation'&&p.name.includes('Grundriss')&&/^BTN_Thermo_1(?:_2)?$/.test(child.name)){
+ const root=local.stHeizkreisStatus
+ const temperature=valueAt(root?root+'.lrActTemp':local.lrActTemp)
+ box.classList.add('temperatureBadge')
+ const states=root?[
+  ['bStatusError','Fehler','!'],['bStatusBoost','Boost','B'],['bStatusStellantriebFaehrt','Antrieb fährt','↕']
+ ]:[]
+ el(box,'strong',Number.isFinite(temperature)?temperature.toFixed(1)+' °C':'— °C')
+ for(const [field,title,mark] of states){
+  const active=valueAt(root+'.'+field)===true
+  if(active){const badge=el(box,'abbr',mark,field==='bStatusError'?'fault':'');badge.title=title}
+ }
  }else if(activeTab){
  const switcher=el(box,'div','','switcher')
  tabs.forEach((t,n)=>btn(switcher,t.title,e=>{e.stopPropagation();if(preview){values.set('tab.'+p.name+i.id,n);draw()}},t===activeTab?'active':''))
@@ -1203,8 +1327,23 @@ function paint(parent,p,sx,sy,args,stack){
  const slider=el(box,'input');slider.type='range';slider.disabled=!preview||readOnlyPath(i.bind,args)||!canWrite(key)
  slider.min=i.min??i.props?.[1404881523]??0;slider.max=i.max??i.props?.[3837067714]??100;slider.step=i.step??i.props?.[440407611]??1;if(i.props?.['2640826223']==='VERTICAL')slider.className='vertical';slider.value=value??0;slider.oninput=()=>status(key+' = '+slider.value)
  slider.onchange=()=>submitValue(key,Number(slider.value))
+ }else if(['Gauge','SignalLamp','DigitalDisplay','Level'].includes(i.kind)){
+ const m=measurement(value,i)
+ box.classList.add('measurement')
+ el(box,'span',i.text||kinds[i.kind],'widgetCaption')
+ if(i.kind==='Gauge'){
+  const dial=el(box,'canvas')
+  drawGauge(dial,i,value,valueAt(resolve(i.targetValue,args)),i.theme||document.body.dataset.theme)
+ }else if(i.kind==='SignalLamp'){
+  box.dataset.feedback=value===true?'on':value===false?'off':'unknown'
+  el(box,'span','','signalLamp')
+ }else if(i.kind==='Level'){
+  const vessel=el(box,'div','','levelVessel')
+  el(vessel,'span').style.height=m.ratio*100+'%'
+ }
+ el(box,'strong',i.kind==='SignalLamp'?(value===true?'Ein':value===false?'Aus':'—'):m.label)
  }else{
- if(i.kind==='Meter360'){const meter=el(box,'meter');meter.min=i.min??0;meter.max=i.max??100;meter.value=value??0;meter.style.width='90%';box.append(String(value??'—'));if(!preview&&stack.length===1)box.onpointerdown=e=>move(e,i);continue}
+ if(i.kind==='Meter360'){const meter=el(box,'meter');meter.min=i.min??0;meter.max=i.max??100;meter.value=value??0;meter.style.width='90%';box.append(String(value??'—'));if(!preview&&stack.length===1)box.onpointerdown=e=>flow?select(original,e.shiftKey):move(e,original);continue}
  if(i.kind==='Checkbox'&&i.text)box.style.fontSize=Math.max(6,Math.min(i.size*sy*1.25,(i.w*sx-15)/(i.text.length*.56)))+'px'
  if(i.kind==='Checkbox'){box.classList.add(value?'checked':'unchecked');box.classList.toggle('unknown',value===undefined)}
  const t=i.text||i.targets?.[0]||(i.kind==='PushSwitch'?key.split('.').at(-1):'')
@@ -1228,8 +1367,9 @@ function paint(parent,p,sx,sy,args,stack){
  if(preview&&p.name==='FrameFktTaste'&&i.kind==='Rectangle'&&valueAt(resolve('stFunktionTaster.bFnkt',args))===true){
   box.style.background='#ceefe2';box.style.color='#0f5040'
  }
- if(preview&&i.kind!=="Table")interaction(box,i,key,args,p)
- else if(!preview&&stack.length===1)box.onpointerdown=e=>move(e,i)
+ if(i.kind==='Drawer'&&!child)el(box,'span','Unterseite in Datenbindung wählen')
+ if(preview&&i.kind!=="Table"&&i.kind!=='Drawer')interaction(box,i,key,args,p)
+ else if(!preview&&stack.length===1)box.onpointerdown=e=>flow?select(original,e.shiftKey):move(e,original)
  }
 }
 function fit(){manual=null;desk.scrollTo(0,0);draw()}
@@ -1256,16 +1396,38 @@ desk.addEventListener('pointerdown',e=>{
 },true)
 desk.ondragover=e=>{if(!preview)e.preventDefault()}
 desk.ondrop=e=>{
- e.preventDefault();const k=e.dataTransfer.getData('text/twinvis'),r=canvas.getBoundingClientRect()
- if(!preview&&Object.hasOwn(controlDesigns,k))add(controlDesigns[k],snap((e.clientX-r.left)/scale),snap((e.clientY-r.top)/scale),k)
- else if(!preview&&Object.hasOwn(kinds,k))add(k,snap((e.clientX-r.left)/scale),snap((e.clientY-r.top)/scale))
+ e.preventDefault()
+ if(preview)return
+ const r=canvas.getBoundingClientRect()
+ const x=snap((e.clientX-r.left)/scale),y=snap((e.clientY-r.top)/scale)
+ const template=e.dataTransfer.getData('text/twinvis-widget')
+ const widget=library().find(entry=>entry.id+'@'+entry.version===template)
+ if(widget){add(widget.kind,x,y,widget);return}
+ const binding=e.dataTransfer.getData('text/twinvis-binding')
+ if(binding){
+  const {path,type}=JSON.parse(binding)
+  const ids=/^BOOL$/i.test(type)?['lamp','rocker','push']:/^(?:W?STRING)/i.test(type)?[]:['numeric','speed','bar','level']
+  const picker=$('dropOptions');picker.replaceChildren()
+  const finish=(kind,preset)=>{add(kind,x,y,preset,path);$('dropDialog').close()}
+  for(const id of ids){
+   const entry=widgets.find(candidate=>candidate.id===id)
+   btn(picker,entry.name,()=>finish(entry.kind,entry))
+  }
+  btn(picker,'Textanzeige',()=>finish('Label'))
+  $('dropPath').textContent=path
+  $('dropDialog').showModal()
+  return
+ }
+ const kind=e.dataTransfer.getData('text/twinvis')
+ if(Object.hasOwn(kinds,kind))add(kind,x,y)
 }
+
 function snap(n){const step=$('snap').classList.contains('active')?8:1;return Math.round(n/step)*step}
 function handles(){
  if(preview)return
  canvas.querySelectorAll('.handle').forEach(e=>e.remove())
  for(const b of canvas.querySelectorAll(':scope > .item'))b.classList.toggle('selected',selection.has(b.model))
- if(!selected||selected.tableOwner||selected.locked||selection.size>1)return
+ if(responsive(page)||!selected||selected.tableOwner||selected.locked||selection.size>1)return
  for(const [x,y,d] of [[0,0,'nw'],[.5,0,'n'],[1,0,'ne'],[1,.5,'e'],[1,1,'se'],[.5,1,'s'],[0,1,'sw'],[0,.5,'w']]){
  const h=el(canvas,'div','','handle')
  Object.assign(h.style,{cursor:d+'-resize',left:(selected.x+x*selected.w)*scale+'px',top:(selected.y+y*selected.h)*scale+'px'})
@@ -1371,6 +1533,8 @@ function quickControls(panel,details){
 function floorOverview(){
  if(!/^Vis_(EG|OG)Grundriss$/.test(page.name)||page.shortcuts===false)return
  const floor=page.name.includes('EG')?'Erdgeschoss':'Obergeschoss'
+ const shownTasters=canvas.querySelector(':scope > [data-target="Frame_Taster_Status"]')
+ const toggle=canvas.querySelector(':scope > .DipSwitch')
  const details=canvas.querySelector(':scope > [data-target$="_Bedien"]')
  const buttons=[...canvas.querySelectorAll(':scope > [data-target^="BTN_"]')]
  const groups=new Map()
@@ -1394,6 +1558,25 @@ function floorOverview(){
  panel.classList.add('portable')
  panel.style.cssText='top:'+panelTop+'px;height:'+Math.max(260,desk.clientHeight-panelTop-14)+'px'
  }
+ }
+ if(preview&&toggle){
+   const header=el(panel,'div','','floorActions')
+   if(shownTasters){
+    const taster=shownTasters.model
+    const child=pages.find(candidate=>candidate.name===taster.targets[0])
+    shownTasters.hidden=true
+    if(child){
+     el(header,'strong',floor+' · Taster')
+     toggle.style.cssText='';header.append(toggle)
+     const section=el(panel,'div','','tasterPane')
+     const width=Math.max(140,Math.min(panel.clientWidth||page.w*scale*.35,child.w*scale*1.35)-22)
+     const fit=width/child.w
+     Object.assign(section.style,{width:width+'px',height:(child.h*fit)+'px'})
+     paint(section,child,fit,fit,frameArguments(child,taster.args,{},page),[page,child])
+     return
+    }
+   }
+   toggle.style.cssText='';header.append(toggle)
  }
  if(details){
  if(!preview){panel.classList.add('detailTitle');el(panel,'strong',floorChosen||floor);return}
@@ -1436,16 +1619,69 @@ function floorOverview(){
 }
 
 
+const introKey='twinvis.intro.'+project
+$('deviceWidth').onchange=draw
 function emptyPageGuide(){
- if(preview||page.items.length)return
+ if(preview||page.items.length||localStorage.getItem(introKey)==='hidden')return
  const guide=el(canvas,'section','','emptyGuide')
  el(guide,'h2','Deine erste Schaltfläche')
  el(guide,'p','Füge eine Schaltfläche hinzu, verbinde die SPS und wähle unter Datenbindung die BOOL-Variable zum Umschalten.')
  btn(guide,'Schaltfläche einfügen',()=>add('Button'),'primary')
+ btn(guide,'Überspringen',()=>{localStorage.setItem(introKey,'hidden');draw()})
  btn(guide,live?'Variablen ansehen':'SPS verbinden',()=>showPane(live?'tree':'adsPane'))
 }
 const scrollPositions=new Map()
 let renderedPage='',renderedFilter='',deferredDraw=false
+let navCollapsed=false
+let navGesture=null
+const runtimeFrame=()=>page.fit||'Einpassen'
+const openDrawers=new Map()
+function collapsible(parent,content,key,title,initial=true){
+ const button=btn(parent,'',()=>show(!openDrawers.get(key)),'drawerHandle')
+ let start
+ function show(open){
+  openDrawers.set(key,open)
+  button.textContent=(open?'▾ ':'▸ ')+title
+  button.setAttribute('aria-expanded',String(open))
+  content.classList.toggle('drawerClosed',!open)
+  content.inert=!open
+ }
+ button.onpointerdown=e=>{start=e.clientY;button.setPointerCapture(e.pointerId)}
+ button.onpointerup=e=>{
+  if(start!==undefined&&Math.abs(e.clientY-start)>=20){
+   show(e.clientY>start)
+   button.addEventListener('click',event=>event.stopImmediatePropagation(),{capture:true,once:true})
+  }
+  start=undefined
+ }
+ button.onpointercancel=()=>{start=undefined}
+ show(openDrawers.get(key)??initial)
+ return button
+}
+function addRuntimeNavigation(){
+ if(!production||!canvas.querySelector('.navbutton'))return
+ const wrapper=[...canvas.querySelectorAll('.navbutton')].map(button=>button.parentElement)
+ const elements=new Set(wrapper.flatMap(parent=>[...parent.children].filter(node=>node.classList.contains('navbutton')||node.model?.bind==='GVL_Visu.bQuitError')))
+ const show=fold=>{
+  navCollapsed=fold
+  for(const node of elements){
+   node.classList.toggle('navFolded',fold)
+   node.inert=fold
+  }
+  handle.textContent=fold?'⌃ Menü':'⌄ Menü'
+  handle.setAttribute('aria-expanded',String(!fold))
+ }
+ const handle=btn(canvas,'',()=>show(!navCollapsed),'navigationHandle')
+ handle.onpointerdown=e=>{navGesture=e.clientY;handle.setPointerCapture(e.pointerId)}
+ handle.onpointerup=e=>{
+  if(navGesture===null||Math.abs(e.clientY-navGesture)<20){navGesture=null;return}
+  show(e.clientY>navGesture)
+  navGesture=null
+  handle.addEventListener('click',event=>event.stopImmediatePropagation(),{capture:true,once:true})
+ }
+ handle.onpointercancel=()=>{navGesture=null}
+ show(navCollapsed)
+}
 function scrollAreas(){
  const areas=new Map()
  for(const node of desk.querySelectorAll('.Table,.rooms,.quick')){
@@ -1466,10 +1702,18 @@ function draw(){
  desk.querySelector(':scope > .portable')?.remove()
  dependencies.clear()
  const w=desk.clientWidth,h=desk.clientHeight
- scale=manual||Math.max(.001,Math.min((w-32)/page.w,(h-32)/page.h))
- canvas.replaceChildren();Object.assign(canvas.style,{width:page.w*scale+'px',height:page.h*scale+'px',left:Math.max(16,(w-page.w*scale)/2)+'px',top:(preview&&h>w&&page.name.includes('Grundriss')&&manual===null?16:Math.max(16,(h-page.h*scale)/2))+'px',background:page.fill||''})
+ const pad=production?0:16
+ const scaleX=(w-2*pad)/page.w,scaleY=(h-2*pad)/page.h
+ scale=manual||Math.max(.001,production&&runtimeFrame()==='Ausfüllen'?Math.max(scaleX,scaleY):production&&runtimeFrame()==='Originalgröße'?1:Math.min(scaleX,scaleY))
+ const origin=(available,size)=>production&&runtimeFrame()==='Ausfüllen'?(available-size*scale)/2:Math.max(pad,(available-size*scale)/2)
+ const flow=responsive(page)
+ const flowWidth=flow?Math.max(200,Math.min(w-2*pad,Number($('deviceWidth').value)||Infinity)):0
+ const width=flow?flowWidth:page.w*scale
+ const height=flow?flowLayout(page,width).height:page.h*scale
+ canvas.classList.toggle('flowLayout',flow)
+ canvas.replaceChildren();Object.assign(canvas.style,{width:width+'px',height:height+'px',left:(flow?(w-width)/2:origin(w,page.w))+'px',top:(flow?pad:preview&&h>w&&page.name.includes('Grundriss')&&manual===null?pad:origin(h,page.h))+'px',background:page.fill||''})
  $('zoom').textContent=Math.round(scale*100)+' %'
- paint(canvas,page,scale,scale,page.previewArgs||{},[page]);floorOverview();emptyPageGuide()
+ paint(canvas,page,flow?width/page.w:scale,scale,page.previewArgs||{},[page]);floorOverview();addRuntimeNavigation();emptyPageGuide()
  renderedFilter=floorFilter
  for(const [key,node] of scrollAreas()){
   const position=scrollPositions.get(key)
@@ -1571,6 +1815,15 @@ function inspect(){
  }
  const wh=el(a,'div','','pair');field(wh,'B','w',100).title='Breite';field(wh,'H','h',40).title='Höhe'
  if(!selected){
+ const pageLayout=group('Seitenlayout')
+ field(pageLayout,'Anordnung','layout','Fest',['Fest','Raster','Zeile','Spalte']).onchange=e=>{
+  snapshot();page.layout=e.target.value;fit();inspect()
+ }
+ if(responsive(page)){
+  field(pageLayout,'Spalten im Raster','columns',3)
+  field(pageLayout,'Minimale Kartenbreite','cardWidth',230)
+ }else field(pageLayout,'Runtime-Größe','fit','Einpassen',['Einpassen','Ausfüllen','Originalgröße'])
+ btn(pageLayout,'Einführung anzeigen',()=>{localStorage.removeItem(introKey);draw()})
  if(page.name.includes('Grundriss'))field(a,'Schnellzugriff','shortcuts',true)
  field(a,'Hintergrund','fill','#f5f8fa','color')
  btn(a,'Ordner ändern',editFolder)
@@ -1628,10 +1881,14 @@ function inspect(){
  if(i.kind==='Table'){
  field(data,'Erster Index','start',1);field(data,'Zeilen','count',8);field(data,'Zeilenindex','index','','bind')
  field(data,'Indexziel','indexMode','Lokal',['Lokal','ADS'])
+ field(data,'Textfarbe je Zeile (Feld)','rowTextColor')
+ field(data,'Hintergrund je Zeile (Feld)','rowBackground')
+ field(data,'Farbspalte (optional)','colorColumn')
  field(data,'Spalten','columns','').placeholder='sName, bStatus'
  for(const cell of page.items.filter(t=>t.tableOwner===i.id))btn(data,'Zelle · '+cell.bind.split('.').at(-1),()=>select(cell))
  }
- if(['Frame','TabControl'].includes(i.kind)){
+ if(['Frame','TabControl','Drawer'].includes(i.kind)){
+ if(i.kind==='Drawer')field(data,'Beim Start geöffnet','openInitially',true)
  const targetField=field(data,'Unterseite',0,'',['',...pages.map(a=>a.name)],i.targets)
  targetField.addEventListener('change',()=>inspect())
  const child=pages.find(p=>p.name===i.targets[0])
@@ -1654,7 +1911,19 @@ function inspect(){
   btn(data,'Schnittstelle der Unterseite',()=>{openPage(child,[...frameTrail,page.name]);editInterface(child)})
  }
  }
+ if(['Gauge','DigitalDisplay','Level','Meter360'].includes(i.kind)){
+  const measure=group('Messwert')
+  field(measure,'Einheit','unit');field(measure,'Nachkommastellen','precision',1)
+  field(measure,'Skala Minimum','min',0);field(measure,'Skala Maximum','max',100)
+  if(i.kind==='Gauge'){
+   field(measure,'Kreisbogen (Grad)','arc',270)
+   field(measure,'Warnung ab','warnAt',75)
+   field(measure,'Alarm ab','alarmAt',90)
+   field(measure,'Sollwertmarke','targetValue','','bind')
+  }
+ }
  const style=group('Darstellung')
+ field(style,'Designfamilie','theme','',['',...themes])
  field(style,'Fläche','fill','#ffffff','color');field(style,'Textfarbe','color','#24394b','color')
  field(style,'Rahmen','stroke','#c2d0db','color');field(style,'Linienstärke','border',1)
  field(style,'Eckradius','radius',5);field(style,'Deckkraft %','alpha',100)
@@ -2054,6 +2323,11 @@ if(!preview)request('/projects',undefined,false).then(entries=>{
  const found=entries.find(e=>e.id===project)
  if(found){$('projectButton').textContent=found.name;document.title=found.name+' · TwinVis Studio'}
 }).catch(()=>{})
+for(const theme of themes)el($('projectTheme'),'option',theme)
+$('projectTheme').onchange=()=>{
+ settings.theme=$('projectTheme').value;dirty=true;applyTheme();draw();status('Design geändert · zum Übernehmen speichern')
+}
+applyTheme()
 arrange();new ResizeObserver(draw).observe(desk);openPage(page)
 if(production&&offline&&!live)request('/runtime/connect',{}).then(connection=>{
  if(!connection.session)return

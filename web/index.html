@@ -24,6 +24,7 @@
 <section id="search"><input id="filter" type="search" aria-label="Arbeitsbereich durchsuchen" placeholder="Seiten suchen …"></section><section id="list"></section>
 <section id="projectsPanel" class="sidebarPanel" hidden>
 <h3>Projekt öffnen</h3><section id="projectList"></section>
+<label>Designfamilie des Projekts<select id="projectTheme"></select></label>
 <form id="newProjectForm" class="panelGroup"><label>Neues Projekt<input id="projectName" placeholder="Projektname" required maxlength="100"></label><button id="createProject" class="primary">Projekt erstellen</button></form>
 <p id="projectMessage" role="status"></p></section>
 <section id="adsPanePanel" class="sidebarPanel" hidden>
@@ -68,10 +69,13 @@
 <nav id="bar"><button id="undo" data-icon="undo" title="Rückgängig · Strg+Z"></button><button id="redo" data-icon="redo" title="Wiederholen · Strg+Y"></button><hr>
 <button id="pointer" class="active" data-icon="pointer" title="Auswählen · V"></button><button id="pan" data-icon="pan" title="Verschieben · H oder Leertaste"></button><button id="snap" data-icon="grid" title="Am Raster ausrichten · 8 px"></button><hr>
 <select id="tool" aria-label="Werkzeug"></select><button id="add" data-icon="plus" title="Einfügen">Einfügen</button><strong></strong>
+<select id="deviceWidth" aria-label="Vorschau für responsive Seiten"><option value="">Arbeitsfläche</option><option value="390">Smartphone · 390</option><option value="768">Tablet · 768</option><option value="1280">Desktop · 1280</option></select>
 <button id="dock" data-icon="panel" title="Eigenschaften ein-/ausblenden"></button><button id="focus" data-icon="focus" title="Arbeitsfläche maximieren · F8"></button>
 </nav>
 <div id="tabs"></div>
 <nav id="pathBar" aria-label="Bearbeitungspfad"></nav>
+<dialog id="dropDialog"><form method="dialog"><nav><strong>Anzeige oder Bedienung auswählen</strong><button title="Schließen" data-icon="close"></button></nav></form>
+<p id="dropPath"></p><div id="dropOptions" class="actions"></div></dialog>
 <section id="desk"><div id="canvas"></div></section>
 <footer><span id="status"></span><button id="minus" data-icon="minus" title="Verkleinern"></button><button id="zoom" title="Auf 100 % zoomen"></button><button id="plus" data-icon="plus" title="Vergrößern"></button><button id="fit" title="Seite einpassen · F">Einpassen</button></footer>
 </article>

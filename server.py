@@ -63,7 +63,7 @@ class Studio(BaseHTTPRequestHandler):
         elif name in ('/project.json','/types.json','/changes.json'):
             f=folder/name[1:]
             if not f.exists() and name=='/changes.json': return self.respond(200,b'{}')
-        elif name in ('/index.html','/studio.js','/style.css'):
+        elif name in ('/index.html','/studio.js','/style.css','/widgets.js'):
             f=root/'web'/name[1:]
         else: return self.respond(404)
         if not f.is_file(): return self.respond(404)
