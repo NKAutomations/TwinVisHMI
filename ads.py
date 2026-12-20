@@ -182,9 +182,9 @@ class Gateway:
     def connection_info(self):
         return dict(session=self.session,roots=self.roots,target=self.target,version=self.rev[0],allowed=list(self.rules),operationMode=self.operation_mode,operations={k:v['mode'] for k,v in self.operations.items()},holds=[key for key,rule in self.rules.items() if rule.get('mode')=='hold' and rule.get('plcTimeoutVerified') is True],pulses=[key for key,rule in self.rules.items() if rule.get('mode')=='pulse' and rule.get('plcTimeoutVerified') is True])
 
-    def load_project_operations(self,folder,published=False):
+    def load_project_operations(self,folder,published=False,*,snapshot=None):
         from operation import pattern, project_rules
-        rules=project_rules(folder,published)
+        rules=project_rules(folder,published,snapshot=snapshot)
         patterns={}
         for path,rule in rules.items():
             if '[]' in path:

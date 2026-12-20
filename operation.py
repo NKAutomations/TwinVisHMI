@@ -9,15 +9,18 @@ from projects import document
 
 INPUT_KINDS={'Slider','SpinControl','ComboBoxInteger','Potentiometer360'}
 SWITCH_KINDS={'Button','Checkbox','RotarySwitch'}
+BLIND_COMMANDS=('commandUp','commandDown','commandStop')
+THERMOSTAT_MIN=5
+THERMOSTAT_MAX=35
 POSITION=re.compile(r'\[[^\[\]]+\]')
 SYMBOL=re.compile(r'[a-z_]\w*(?:\[(?:-?\d+(?:,-?\d+)*)?\])*(?:\.[a-z_]\w*(?:\[(?:-?\d+(?:,-?\d+)*)?\])*)*')
 
 def pattern(path):
     return POSITION.sub('[]',path).lower().lstrip('.')
 
-def project_rules(folder, published=False):
+def project_rules(folder, published=False, *, snapshot=None):
     """Collect actions reachable on pages and through their frame bindings."""
-    doc=json.loads((folder/'published.json').read_bytes()) if published else document(folder)
+    doc=snapshot if snapshot is not None else (json.loads((folder/'published.json').read_bytes()) if published else document(folder))
     pages={page['name']:page for page in doc['pages']}
     catalog=json.loads((folder/'types.json').read_bytes())
     constants={key.lower():value for key,value in catalog.get('constants',{}).items()}
@@ -49,7 +52,7 @@ def project_rules(folder, published=False):
         for item in page['items']:
             kind=item['kind']
             if item.get('disabledWhen','').lower()=='true':continue
-            if kind in ('Frame','TabControl'):
+            if kind in ('Frame','TabControl','Drawer'):
                 frames=item.get('tabs') or [dict(target=target,args=item.get('args',{})) for target in item.get('targets',[])[:1]]
                 for frame in frames:
                     child=pages.get(frame.get('target'))
@@ -57,7 +60,7 @@ def project_rules(folder, published=False):
                         bindings={name.lower():expr for name,expr in (frame.get('args') or {}).items()}
                         bound={name:resolve(expr,scope) for name,expr in bindings.items()}
                         child_inputs={name for name,expr in bindings.items() if root(expr) in inputs}
-                        for param in child.get('interface',[]):
+                        for param in child.get('interface') or []:
                             name=param['name'].lower()
                             if not bound.get(name):bound[name]='!'
                             if param['direction']=='INPUT':child_inputs.add(name)
@@ -65,10 +68,30 @@ def project_rules(folder, published=False):
             if kind=='Table' and item.get('indexMode')=='ADS':
                 start=item.get('start',1)
                 add(item.get('index'),scope,inputs,dict(type='NUMBER',mode='value',min=start,max=start+min(2000,item.get('count') or 8)-1))
+            if kind=='Thermostat':
+                minimum=number(item.get('setpointMin'),THERMOSTAT_MIN)
+                maximum=number(item.get('setpointMax'),THERMOSTAT_MAX)
+                if minimum<maximum:
+                    add(item.get('setpoint'),scope,inputs,dict(type='NUMBER',mode='value',min=minimum,max=maximum))
+            elif kind=='Blind':
+                for field in BLIND_COMMANDS:
+                    add(item.get(field),scope,inputs,dict(type='BOOL',mode='pulse',durationMs=100,managedRelease=True))
             event=item.get('event','Automatisch')
             binding=item.get('bind')
             rule=None
-            if kind in INPUT_KINDS:
+            actions=dict(item.get('actions',[])) if snapshot is not None else {}
+            signature=actions.get('SignatureName')
+            if snapshot is not None and (item.get('localActions') or actions.get('Assign33')):
+                continue
+            if signature in ('Visu_TapInput','Visu_ToggleInput'):
+                binding=item.get('command') or binding
+                rule=(dict(type='BOOL',mode='hold',maxHoldMs=750,managedRelease=True)
+                      if signature=='Visu_TapInput' else dict(type='BOOL',mode='value'))
+            elif actions.get('InputType'):
+                binding=actions.get('InputBoxVariable') or binding
+                minimum,maximum=bounds(item,actions)
+                rule=dict(type='SCALAR',mode='value',min=minimum,max=maximum)
+            elif kind in INPUT_KINDS:
                 rule=dict(type='NUMBER',mode='value',min=item.get('min'),max=item.get('max'))
                 if item.get('options'):
                     rule['values']=[int(n) for n in item['options'] if str(n).lstrip('-').isdigit()]
@@ -81,7 +104,7 @@ def project_rules(folder, published=False):
             if rule:add(binding,scope,inputs,rule)
 
     for page in pages.values():
-        scope={param['name'].lower():'!' for param in page.get('interface',[])}
+        scope={param['name'].lower():'!' for param in page.get('interface') or []}
         visit(page,scope,set(),())
     return combine(candidates)
 

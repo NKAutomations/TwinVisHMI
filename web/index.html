@@ -62,7 +62,40 @@
 <label>Startseite<select id="startPage"></select></label>
 <button id="publish" class="primary">Veröffentlichen</button>
 <p id="runtimeMessage" role="status"></p>
-<div class="panelGroup"><button id="launchRuntime">Im Vollbild starten</button><button id="openPublished">Im Browser öffnen</button></div></section>
+<div class="panelGroup"><button id="launchRuntime">Im Vollbild starten</button><button id="openPublished">Im Browser öffnen</button></div>
+<div class="panelGroup">
+<h3>Netzwerk</h3>
+<label>IP-Adresse des Studio-PCs<input id="lanIP" placeholder="z. B. 192.168.1.10" inputmode="decimal"></label>
+<label>Erlaubtes Netz<input id="lanNetwork" placeholder="z. B. 192.168.1.0/24"></label>
+<label>Port<input id="lanPort" type="number" min="1" max="65535" value="8766"></label>
+<label>Transport<select id="lanTransport"><option value="https">HTTPS</option><option value="http">HTTP</option></select></label>
+<label>Anmeldung<select id="lanLogin"><option value="tablet">Kennwort pro Start</option><option value="accounts">Eigene Konten</option><option value="none">Ohne Anmeldung</option></select></label>
+<p id="lanRights" class="fieldHint"></p>
+<label class="inline"><input id="lanADS" type="checkbox"> SPS-Werte anzeigen</label>
+<label class="inline"><input id="lanOperate" type="checkbox"> Bedienen erlauben</label>
+<p id="lanHint" class="fieldHint"></p>
+<button id="lanSave">Einstellungen speichern</button>
+<button id="lanStart" class="primary" disabled>LAN-Runtime starten</button>
+<button id="lanStop" disabled>LAN-Runtime stoppen</button>
+<p id="lanMessage" role="status"></p>
+<details id="lanAccounts" hidden>
+<summary>Konten verwalten</summary>
+<label>Konto auswählen<select id="lanAccountList"></select></label>
+<label>Benutzername<input id="lanAccountName" maxlength="48"></label>
+<label>Neues Kennwort<input id="lanAccountPassword" type="password" maxlength="256" autocomplete="new-password"></label>
+<label>Rolle<select id="lanAccountRole"><option value="view">Anzeigen</option><option value="operate">Bedienen</option></select></label>
+<label class="inline"><input id="lanAccountEnabled" type="checkbox" checked> Konto aktiv</label>
+<button id="lanAccountSave">Konto speichern</button>
+<p id="lanAccountMessage" role="status"></p>
+</details>
+<div id="lanActive" hidden>
+<p id="lanMode"></p>
+<label>LAN-Adresse<input id="lanURL" readonly></label>
+<button id="lanCopy">Adresse kopieren</button>
+<a id="lanOpen" target="_blank" rel="noopener">LAN-Runtime öffnen</a>
+<label id="lanCredential" hidden>Kennwort für Benutzer tablet<input id="lanPassword" readonly></label>
+</div>
+</div></section>
 </aside>
 <div id="splitLeft" class="split"></div>
 <article>

@@ -1,4 +1,4 @@
-import {themes,widgets,readWidget,measurement,drawGauge} from './widgets.js'
+import {themes,widgets,readWidget,measurement,drawGauge,instrumentScale,configuredZones,MAX_ZONES} from './widgets.js'
 
 const $=id=>document.getElementById(id)
 function el(p,tag,t='',cls=''){
@@ -193,13 +193,22 @@ function select(i,extend=false){
  if(pane==='layers')list()
 }
 function snapshot(){
- undos.push([structuredClone(page),pages.indexOf(page),selected?.id])
+ rememberEdit([structuredClone(page),pages.indexOf(page),selected?.id])
+}
+function rememberEdit(entry){
+ undos.push(entry)
  if(undos.length>70)undos.shift()
  redos.length=0;dirty=true;status('Ungespeicherte Änderungen')
 }
 function historyStep(from,to){
  if(!from.length)return
  const [old,i,focusId]=from.pop()
+ if(i==='theme'){
+  to.push([settings.theme,'theme'])
+  settings.theme=old
+  dirty=true;applyTheme();draw();inspect();list()
+  return
+ }
  to.push([structuredClone(pages[i]),i,selected?.id||focusId])
  if(old)pages[i]=old
  else{const [gone]=pages.splice(i,1);tabs.splice(tabs.indexOf(gone.name),1)}
@@ -248,7 +257,7 @@ function openPage(p,trail=[]){
  $('run').href=url(preview?'/':'/run')+location.hash
  revealPage();refreshTabs();fit();inspect();list()
  if(switching){
-  const cached=[...dependencies].every(key=>{
+  const cached=[...displayPaths].every(key=>{
    const entry=recentValues.get(key)
    return entry&&entry.session===live.session&&Date.now()-entry.time<3000
   })
@@ -319,20 +328,23 @@ $('new').onclick=()=>{
  dirty=true;redos.length=0;undos.push([null,pages.length]);pages.push({name,folder:pageFolder(page),w:1280,h:800,items:[]});openPage(pages.at(-1))
 }
 const controlDesigns={Drehschalter:'RotarySwitch',Wippschalter:'Button',Drucktaster:'PushSwitch',Leuchttaster:'PushSwitch'}
-Object.assign(kinds,{RotarySwitch:'Drehschalter',Gauge:'Rundinstrument',SignalLamp:'Signallampe',DigitalDisplay:'Digitalanzeige',Level:'Füllstand',Drawer:'Klapppanel'})
+const instrumentKinds=['Gauge','BarGauge','Level']
+Object.assign(kinds,{RotarySwitch:'Drehschalter',Gauge:'Rundinstrument',SignalLamp:'Signallampe',StatusField:'Statusfeld',DigitalDisplay:'Digitalanzeige',BarGauge:'Balkenanzeige',Level:'Füllstand',Drawer:'Klapppanel',TabControl:'Register',PageMenu:'Seitenmenü',Thermostat:'Thermostat',Blind:'Jalousie',Trend:'Trend'})
 function applyTheme(){
  document.body.dataset.theme=themes.includes(settings.theme)?settings.theme:'Modern'
  $('projectTheme').value=document.body.dataset.theme
 }
 function add(kind,x,y,preset=null,binding=''){
- const kindSize={Gauge:[280,230],Level:[130,200],Drawer:[360,250],Table:[420,300]}
+ const kindSize={Gauge:[280,230],BarGauge:[300,104],Level:[170,265],Drawer:[360,250],TabControl:[480,300],Table:[420,300],Blind:[240,220],Thermostat:[260,145],Trend:[410,230],PageMenu:[280,180]}
  const [defaultWidth,defaultHeight]=kindSize[kind]||[220,60]
  snapshot()
  const w=Math.min(page.w,defaultWidth),h=Math.min(page.h,defaultHeight)
  const i={id:crypto.randomUUID(),kind,x:x??Math.round((page.w-w)/2),y:y??Math.round((page.h-h)/2),w,h,text:['Table','Frame','Image'].includes(kind)?'':kinds[kind],bind:'',size:18,targets:[],args:{},start:1,count:8,index:''}
  if(kind==='Button'||kind==='Checkbox')i.event='Umschalten'
+ if(kind==='TabControl')i.tabs=[]
+ if(kind==='PageMenu')i.links=[]
  if(preset){
-  Object.assign(i,preset.config)
+  Object.assign(i,structuredClone(preset.config))
   i.text=preset.name;i.toolVersion=preset.version
  }
  if(binding)i.bind=binding
@@ -349,7 +361,7 @@ function showPane(k,toggle=false){
  pane=k;target=k==='tree';layout.hideLeft=false;arrange();list()
  if(k==='projects')void loadProjects()
  if(k==='adsPane'){indicator();monitor();void loadRoutes();void loadOperation()}
- if(k==='runtimePane'){renderReleasePicker();void loadRelease()}
+ if(k==='runtimePane'){renderReleasePicker();void loadRelease();void updateNetwork()}
 }
 for(const k of Object.keys(paneLabels))$(k).onclick=()=>showPane(k,true)
 function list(){
@@ -382,7 +394,7 @@ function list(){
  }return
  }
  if(pane==='tools'){
- const tools=library().filter(widget=>(widget.name+' '+widget.category+' '+widget.help).toLowerCase().includes(q))
+ const tools=library().filter(widget=>[widget.name,widget.category,widget.group,widget.kind,widget.help].join(' ').toLowerCase().includes(q))
  const grouped=new Map()
  for(const widget of tools){
   const key=widget.group?widget.category+' / '+widget.group:widget.category
@@ -394,13 +406,26 @@ function list(){
   el(section,'summary',category)
   section.open=!!q||category==='Schalten'||category==='Messinstrumente'
   for(const entry of entries){
-   const preset=btn(section,entry.name,()=>add(entry.kind,undefined,undefined,entry),'preset')
+   const preset=btn(section,'',()=>add(entry.kind,undefined,undefined,entry),'preset')
+   const sample=el(preset,'span','','toolSample')
+   sample.setAttribute('aria-hidden','true')
+   if(entry.kind==='Gauge'){
+    drawGauge(el(sample,'canvas'),entry.config,65,undefined,document.body.dataset.theme)
+   }else{
+    const glyph={RotarySwitch:'◉',Button:'◩',PushSwitch:'⏺',SignalLamp:'●',DigitalDisplay:'42',
+     Meter360:'▰',BarGauge:'▰',Level:'▥',Thermostat:'21°',Table:'▤',Drawer:'▾',TabControl:'▧',StatusField:'✓',Blind:'▥',Trend:'⌁',PageMenu:'☰'}
+    sample.textContent=glyph[entry.kind]||'◇'
+   }
+   el(preset,'span',entry.name)
    preset.title=entry.help
    if(entry.config.design)preset.dataset.design=entry.config.design
    preset.draggable=true
    preset.ondragstart=e=>e.dataTransfer.setData('text/twinvis-widget',entry.id+'@'+entry.version)
    el(section,'p',entry.help,'toolHelp')
   }
+ }
+ if(q&&!tools.length&&!Object.entries(kinds).some(([k,v])=>(v+k).toLowerCase().includes(q))){
+  el(root,'p','Keine passenden Werkzeuge.','fieldHint')
  }
  const basics=el(root,'details','','toolCategory')
  el(basics,'summary','Grundelemente');basics.open=!!q
@@ -462,7 +487,11 @@ function choose(k){
  if(live)showPane('adsPane')
  return
  }
- snapshot();(bindObj||selected)[bindKey]=k;draw();inspect();status(k)
+ snapshot();(bindObj||selected)[bindKey]=k
+ if(selected.kind==='StatusField'&&bindKey==='bind'&&!selected.statusLabels){
+  selected.statusLabels=statusMapText(describePath(k,page).shape?.enum)
+ }
+ draw();inspect();status(k)
 }
 function branch(p,t,fill){
  const d=el(p,'details');el(d,'summary',t)
@@ -497,13 +526,16 @@ function typeShape(type,seen=new Set()){
  if(definition.alias){
   const [base,dims]=definition.alias
   const resolved=typeShape(base,next)
-  return {fields:resolved.fields,dims:[...dims,...resolved.dims],key:resolved.key}
+  return {fields:resolved.fields,dims:[...dims,...resolved.dims],key:resolved.key,enum:definition.enum||resolved.enum}
  }
  const inherited=definition.base?typeShape(definition.base,next).fields:[]
  const result=new Map([...inherited,...(definition.fields||[])].map(field=>[field[0].toLowerCase(),field]))
  return {fields:[...result.values()],dims:[],key}
 }
 function typeFields(type){return typeShape(type).fields}
+function statusMapText(members){
+ return members?.map(([name,value])=>value+'='+name).join(', ')||''
+}
 function sourcePage(p){return base.find(original=>original.name===p.name)}
 function pageInterface(p){return p?.interface??(p?sourcePage(p)?.interface:null)??[]}
 function pageInterfaceSource(p){return p.interfaceSource??sourcePage(p)?.interfaceSource??'VAR_IN_OUT\n\nEND_VAR'}
@@ -586,9 +618,7 @@ function node(p,[name,type,declaredDims=[]],prefix){
  function leaf(box,n,k){
  if(fields.length)branch(box,n+' · '+type,d=>{btn(d,'↳ '+k,()=>choose(k));fields.forEach(f=>node(d,f,k))})
  else{
- const variable=btn(box,n+' · '+type,()=>choose(k))
- variable.title=k;variable.draggable=true
- variable.ondragstart=e=>e.dataTransfer.setData('text/twinvis-binding',JSON.stringify({path:k,type}))
+ bindingDrag(btn(box,n+' · '+type,()=>choose(k)),k,type)
  }
  }
  function array(box,i,ix){
@@ -604,8 +634,13 @@ function node(p,[name,type,declaredDims=[]],prefix){
  }}
  range(box,lo,lo+len)
  }
- if(dims.length)branch(p,name+' ['+dims.map(([l,n])=>l+'..'+(l+n-1)).join(',')+']',d=>{btn(d,'↳ '+path,()=>choose(path));array(d,0,[])})
+ if(dims.length)branch(p,name+' ['+dims.map(([l,n])=>l+'..'+(l+n-1)).join(',')+']',d=>{bindingDrag(btn(d,'↳ '+path,()=>choose(path)),path,type);array(d,0,[])})
  else leaf(p,name,path)
+}
+function bindingDrag(button,path,type){
+ button.title=path
+ button.draggable=true
+ button.ondragstart=e=>e.dataTransfer.setData('text/twinvis-binding',JSON.stringify({path,type}))
 }
 function resolve(path,args){
  let s=(path||'').trim().replace(/(?<![.\w])\w+/g,k=>{const key=Object.keys(args).find(a=>a.toLowerCase()===k.toLowerCase());return key===undefined?k:args[key]})
@@ -652,8 +687,8 @@ function monitor(){
  const w=$('watch');w.replaceChildren()
  if(live){
  const d=el(w,'details')
- el(d,'summary','Werte auf dieser Seite · '+dependencies.size)
- for(const path of [...dependencies].sort()){
+ el(d,'summary','Werte auf dieser Seite · '+displayPaths.size)
+ for(const path of [...displayPaths].sort()){
  const b=btn(d,path,()=>{watchPath=path;monitor()})
  b.title=path
  el(b,'strong',String(liveValues.get(path)??'—'))
@@ -717,7 +752,7 @@ if(project!=='homeautomation')$('net').value=''
 if(previousTarget){$('net').value=previousTarget.net;$('port').value=previousTarget.port}
 if(!offline)$('connection').disabled=true
 if(db.readonly){
- live={target:'Tablet',allowed:[],roots:[],version:'–'}
+ live={target:'LAN',allowed:[],roots:[],version:'–',operations:db.operations,operationMode:db.operationMode}
  lastData=Date.now()
 }
 if(!production&&preview&&(draft||published)&&offline&&sessionStorage.getItem(adsKey)){
@@ -727,11 +762,12 @@ if(!production&&preview&&(draft||published)&&offline&&sessionStorage.getItem(ads
 indicator()
 const symbolPattern=/^\.?[A-Za-z_]\w*(?:\[-?\d+(?:,-?\d+)*\]|\.\w+)*$/
 const dependencies=new Set()
-function valueAt(key){
+const tableDependencies=new Map()
+function valueAt(key, observed=dependencies){
  if(!key)return undefined
  if(values.has(key)&&(!live||localPaths.has(key)))return values.get(key)
  if(live&&symbolPattern.test(key)){
- dependencies.add(key)
+ observed.add(key)
  if(liveValues.has(key))return liveValues.get(key)
  const cached=recentValues.get(key)
  if(cached&&cached.session===live.session&&Date.now()-cached.time<3000)return cached.value
@@ -766,11 +802,19 @@ function canWrite(key,operation='write'){
  if(!live)return true
  if(liveFailure)return false
  const mode=writeMode(key)
- const pulse=live.pulses?.includes(key)
+ const pulse=live.pulses?.includes(key)||mode==='pulse'
  const hold=live.holds?.includes(key)||mode==='hold'
  if(operation==='press')return !!hold
  if(operation==='pulse')return !!pulse
  return !pulse&&!hold&&(mode==='value'||live.allowed.includes(key))
+}
+function setCommandPending(key,pending){
+ for(const node of canvas.querySelectorAll('[data-command]')){
+  if(node.dataset.command!==key)continue
+  node.setAttribute('aria-busy',String(pending))
+  const badge=node.querySelector('.writePending')
+  if(badge)badge.hidden=!pending
+ }
 }
 let writeNoticeTimer
 function writeNotice(message){
@@ -784,6 +828,7 @@ function writeNotice(message){
 async function submitValue(key,val,operation='write'){
  if(!live){
   if(production){writeNotice('Keine ADS-Verbindung für diese HMI');return}
+  if(operation==='pulse'){status(key+' · Impuls simuliert');return}
   const value=operation==='toggle'?!valueAt(key):val
   values.set(key,value);draw();status(key+' = '+value+' · simuliert')
   return
@@ -795,6 +840,7 @@ async function submitValue(key,val,operation='write'){
  if(pendingWrites.has(key))return
  const target=live
  pendingWrites.add(key)
+ setCommandPending(key,true)
  try{
   const result=await api(operation,{path:key,value:val})
   if(live!==target)return
@@ -804,7 +850,10 @@ async function submitValue(key,val,operation='write'){
   else writeNotice('ADS · Rücklesewert weicht ab · '+key)
   return result
  }catch(error){writeNotice('ADS · '+error.message+' · '+key)}
- finally{pendingWrites.delete(key)}
+ finally{
+  pendingWrites.delete(key)
+  setCommandPending(key,false)
+ }
 }
 const updateKey='twinvis.updates.'+project
 const updateDefaults={mode:'fixed',ms:300}
@@ -815,9 +864,11 @@ const recentValues=new Map()
 let displayPaths=new Set()
 function refreshBindings(){
  if(!live)return
- const changed=dependencies.size!==displayPaths.size||[...dependencies].some(key=>!displayPaths.has(key))
+ const paths=new Set(dependencies)
+ for(const observed of tableDependencies.values())for(const key of observed)paths.add(key)
+ const changed=paths.size!==displayPaths.size||[...paths].some(key=>!displayPaths.has(key))
  if(!changed)return
- displayPaths=new Set(dependencies)
+ displayPaths=paths
  pollGeneration++
  schedulePoll(0)
 }
@@ -847,11 +898,11 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedulePo
 async function poll(){
  if(adsBusy)return
  clearTimeout(nextPoll)
- if(!live||liveFailure&&!db.readonly||document.hidden){schedulePoll();return}
+ if(!live||document.hidden){schedulePoll();return}
  const token=liveToken,generation=pollGeneration,config=updateSettings
  adsBusy=true
  try{
- const paths=[...new Set([watchPath,...dependencies])].filter(s=>symbolPattern.test(s))
+ const paths=[...new Set([watchPath,...displayPaths])].filter(s=>symbolPattern.test(s))
  const next=new Map()
  let subscribed=0,fallback=0
  const notification=config.mode==='notification'&&!!offline
@@ -884,10 +935,11 @@ async function poll(){
  if(recentValues.size>5000)for(const [path,entry] of recentValues)if(lastData-entry.time>3000)recentValues.delete(path)
  $('updateStatus').textContent=(notification?subscribed+' Notifications · '+(fallback+paths.length-initial.length)+' zyklisch':config.ms+' ms · festes Intervall')+' · '+next.size+' von '+paths.length+' Werten gelesen'
  if($('watched'))$('watched').textContent=String(next.get(watchPath)??'Kein Skalar oder Symbol fehlt')
- if(changed||desk.classList.contains('loadingValues'))draw()
+ if(recordTrends(next,lastData)||changed||desk.classList.contains('loadingValues'))draw()
  if(generation===pollGeneration)finishPage()
  }catch(e){
  if(token!==liveToken||generation!==pollGeneration)return
+ recordTrends(new Map(),Date.now())
  liveFailure=e.message;liveValues.clear();recentValues.clear();finishPage();indicator();draw();status('ADS getrennt · '+liveFailure)
  if(production&&!desk.querySelector('.runtime-error'))el(desk,'div','SPS-Verbindung unterbrochen','runtime-error')
  }finally{
@@ -925,7 +977,10 @@ function condition(expr,args){
 }
 function hidden(i,args){return condition(i.hidden,args)}
 function plcColor(value){
- return Number.isInteger(value)?'#'+(value&0xffffff).toString(16).padStart(6,'0'):''
+ if(!Number.isInteger(value)||value< -0x80000000||value>0xffffffff)return ''
+ const rgb=(value&0xffffff).toString(16).padStart(6,'0')
+ // TwinCAT projects also store opaque colors as 00RRGGBB.
+ return '#'+rgb
 }
 function contrastingText(color){
  const rgb=color.slice(1).match(/../g).map(hex=>{
@@ -933,6 +988,247 @@ function contrastingText(color){
   return v<=.04045?v/12.92:((v+.055)/1.055)**2.4
  })
  return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722>.179?'#000000':'#ffffff'
+}
+const thermostatStates=[
+ ['fault','bStatusError','Fehler','!'],
+ ['boost','bStatusBoost','Boost','B'],
+ ['moving','bStatusStellantriebFaehrt','Antrieb fährt','↕']
+]
+function renderTemperature(box,key,states,settings={}){
+ const temperature=valueAt(key)
+ box.classList.add('temperatureBadge')
+ const readout=el(box,'strong',measurement(temperature,{unit:'°C',precision:1,...settings}).label)
+ if(!Number.isFinite(temperature))readout.title='Kein Temperaturwert'
+ for(const [name,,label,mark] of thermostatStates){
+  if(valueAt(states[name])!==true)continue
+  const badge=el(box,'abbr',mark,name)
+  badge.title=label
+  badge.setAttribute('aria-label',label)
+ }
+}
+function widgetCanWrite(path,expression,args,operation){
+ return preview&&(!production||!!live)&&!readOnlyPath(expression,args)&&canWrite(path,operation)
+}
+function renderThermostat(box,item,key,args){
+ const settings={unit:item.unit??'°C',precision:item.precision??1}
+ const states=Object.fromEntries(thermostatStates.map(([name])=>[name,resolve(item[name],args)]))
+ box.classList.add('thermostatWidget')
+ const actual=item.setpoint?el(box,'div','','thermostatActual'):box
+ renderTemperature(actual,key,states,settings)
+ const path=resolve(item.setpoint,args)
+ if(!path)return
+ box.classList.add('measurement','thermostatControl')
+ box.prepend(el(box,'span',item.text||'Thermostat','widgetCaption'))
+ const form=el(box,'form','','thermostatSetpoint')
+ const label=el(form,'label','Sollwert')
+ const input=el(label,'input')
+ input.type='number';input.inputMode='decimal';input.required=true
+ const current=valueAt(path)
+ input.value=Number.isFinite(current)?current:''
+ input.placeholder='—'
+ input.min=item.setpointMin??5
+ input.max=item.setpointMax??35
+ input.step='any'
+ const allowed=widgetCanWrite(path,item.setpoint,args,'write')
+ input.readOnly=!allowed
+ if(settings.unit)el(form,'span',settings.unit)
+ if(!allowed)return
+ const step=Number.isFinite(item.setpointStep)&&item.setpointStep>0?item.setpointStep:.5
+ for(const [delta,text,name] of [[-step,'−','Sollwert senken'],[step,'+','Sollwert erhöhen']]){
+  const control=btn(form,text,()=>{
+   if(!Number.isFinite(input.valueAsNumber))return
+   input.value=Math.min(Number(input.max),Math.max(Number(input.min),Number((input.valueAsNumber+delta).toFixed(6))))
+   input.focus()
+  })
+  control.type='button';control.setAttribute('aria-label',name)
+ }
+ const save=el(form,'button','Setzen')
+ const result=el(form,'small','','setpointResult')
+ result.setAttribute('role','status')
+ form.onsubmit=async event=>{
+  event.preventDefault()
+  if(save.disabled||!input.reportValidity())return
+  input.focus()
+  save.disabled=true
+  result.textContent='Warte auf Bestätigung'
+  try{
+   const reply=await submitValue(path,input.valueAsNumber)
+   if(form.isConnected){
+    if(Number.isFinite(reply?.value))input.value=reply.value
+    result.textContent=reply?.verified?'Sollwert bestätigt':live?'Sollwert nicht bestätigt':'Sollwert simuliert'
+   }
+  }finally{save.disabled=false}
+ }
+}
+const blindCommands=[['commandUp','Auf'],['commandDown','Ab'],['commandStop','Stopp']]
+function renderBlind(box,item,value,args){
+ box.classList.add('measurement','blindWidget')
+ el(box,'span',item.text||'Jalousie','widgetCaption')
+ if(item.bind){
+  const position=measurement(value,{min:0,max:100,precision:0,unit:'%'})
+  const readout=el(box,'div','','blindPosition')
+  const track=el(readout,'div','','blindTrack')
+  if(position.available)el(track,'span').style.height=position.ratio*100+'%'
+  el(readout,'strong',position.available?position.label:'Position unbekannt')
+ }
+ const signals=[['movingUp','Fährt auf'],['movingDown','Fährt ab'],['fault','Störung']]
+ const configured=signals.filter(([name])=>item[name]).map(([name,label])=>[valueAt(resolve(item[name],args)),label])
+ const active=configured.filter(([state])=>state===true).map(([,label])=>label)
+ if(active.length)el(box,'strong',active.join(' · '),'blindFeedback')
+ else if(configured.some(([state])=>state===undefined))el(box,'small','Rückmeldung fehlt','blindFeedback')
+ const commands=blindCommands.filter(([name])=>item[name])
+ if(!commands.length)return
+ const controls=el(box,'div','','blindCommands')
+ for(const [name,label] of commands){
+  const path=resolve(item[name],args)
+  const button=btn(controls,label,()=>void submitValue(path,null,'pulse'))
+  button.disabled=!widgetCanWrite(path,item[name],args,'pulse')
+  button.dataset.command=path
+  const pending=pendingWrites.has(path)
+  button.setAttribute('aria-busy',String(pending))
+  el(button,'small','Warte auf Bestätigung','writePending').hidden=!pending
+ }
+}
+const trendHistory=new Map(),renderedTrends=new Map()
+const trendLimit=240
+function recordTrends(samples,time){
+ let changed=false
+ for(const [key,trace] of renderedTrends){
+  const series=trendHistory.get(key)||[]
+  const last=series.at(-1)
+  const reading=samples.get(trace.path)
+  const value=Number.isFinite(reading)?reading:null
+  if(last&&time-last.time<trace.window/(trendLimit-1)&&(last.value===null)===(value===null))continue
+  series.push({time,value})
+  while(series.length>trendLimit||series[0].time<time-trace.window)series.shift()
+  trendHistory.delete(key)
+  trendHistory.set(key,series)
+  if(trendHistory.size>256)trendHistory.delete(trendHistory.keys().next().value)
+  changed=true
+ }
+ return changed
+}
+function renderTrend(box,item,path,value){
+ const duration=Number.isFinite(item.durationSeconds)?Math.min(3600,Math.max(10,item.durationSeconds)):60
+ const window=duration*1000
+ const key=JSON.stringify([liveToken,item.id,path,duration])
+ if(live&&symbolPattern.test(path))renderedTrends.set(key,{path,window})
+ const now=Date.now(),series=(trendHistory.get(key)||[]).filter(point=>point.time>=now-window)
+ const m=measurement(value,item)
+ box.classList.add('measurement','trendWidget')
+ box.dataset.samples=String(series.filter(point=>point.value!==null).length)
+ box.dataset.gaps=String(series.filter(point=>point.value===null).length)
+ const heading=el(box,'div','','trendHeading')
+ el(heading,'strong',item.text||'Trend')
+ el(heading,'span',m.label)
+ const plot=el(box,'canvas')
+ plot.width=500;plot.height=160
+ plot.setAttribute('aria-label','Trend der letzten '+duration+' Sekunden')
+ const ctx=plot.getContext('2d')
+ ctx.strokeStyle='#d5e0e9';ctx.lineWidth=1
+ for(const y of [8,80,152]){
+  ctx.beginPath();ctx.moveTo(5,y);ctx.lineTo(495,y);ctx.stroke()
+ }
+ ctx.strokeStyle='#24668a';ctx.lineWidth=2.5
+ ctx.beginPath()
+ let previousTime
+ for(const point of series){
+  if(point.value===null){previousTime=undefined;continue}
+  const x=5+490*(1-(now-point.time)/window)
+  const y=152-144*measurement(point.value,item).ratio
+  if(previousTime!==undefined&&point.time-previousTime<=Math.max(1250,window/trendLimit*3,updateSettings.ms*3))ctx.lineTo(x,y)
+  else{ctx.moveTo(x,y);ctx.lineTo(x+.5,y)}
+  previousTime=point.time
+ }
+ ctx.stroke()
+ const axis=el(box,'div','','trendHeading')
+ el(axis,'small','−'+duration+' s')
+ el(axis,'small',m.lo+' bis '+m.hi+(item.unit?' '+item.unit:''))
+ el(axis,'small','Jetzt')
+}
+function renderInstrument(box,item,value,args){
+ const theme=item.theme||document.body.dataset.theme
+ const targetValue=item.targetValue?valueAt(resolve(item.targetValue,args)):item.targetSetpoint
+ const {current,target,zones}=instrumentScale(item,value,targetValue,theme)
+ box.classList.add('measurement','instrument')
+ box.dataset.range=current.range
+ el(box,'span',item.text||kinds[item.kind],'widgetCaption')
+ if(item.kind==='Gauge'){
+  drawGauge(el(box,'canvas'),item,value,targetValue,theme)
+ }else{
+  const scale=el(box,'div','','linearScale')
+  const track=el(scale,'div','','instrumentTrack')
+  const vertical=item.kind==='Level'
+  track.style.backgroundImage='linear-gradient(to '+(vertical?'top':'right')+', '+
+   zones.map(zone=>zone.color+' '+(100*zone.from)+'%, '+zone.color+' '+(100*zone.to)+'%').join(', ')+')'
+  track.style.setProperty('--reading',current.ratio*100+'%')
+  el(track,'span','','instrumentUnfilled').setAttribute('aria-hidden','true')
+  if(current.available){
+   const indicator=el(track,'span','','instrumentActual')
+   indicator.style.setProperty('--reading',current.ratio*100+'%')
+   indicator.setAttribute('aria-hidden','true')
+  }
+  if(target.available){
+   const indicator=el(track,'span','','instrumentTarget')
+   indicator.style.setProperty('--reading',target.ratio*100+'%')
+   indicator.setAttribute('aria-hidden','true')
+  }
+  el(scale,'span',String(current.lo),'instrumentMin')
+  el(scale,'span',String(current.hi),'instrumentMax')
+ }
+ const readout=el(box,'div','','instrumentReadout')
+ el(readout,'strong',current.label).title=current.available?'Istwert':'Kein Istwert'
+ if(item.targetValue||Number.isFinite(item.targetSetpoint))el(readout,'small','Soll '+target.label,'instrumentSetpoint')
+ if(current.range==='below'||current.range==='above'){
+  el(readout,'small',current.range==='below'?'Unter Skala':'Über Skala','instrumentOverflow')
+ }
+}
+function editInstrumentZones(parent,item){
+ const region=el(parent,'div','','zoneEditor')
+ el(region,'strong','Farbzonen')
+ const rows=el(region,'div')
+ const addZone=btn(region,'Farbzone hinzufügen',()=>{
+  const {lo,hi}=measurement(undefined,item)
+  const stops=[lo,...configuredZones(item).map(zone=>zone.from).filter(from=>from>lo&&from<hi),hi].sort((a,b)=>a-b)
+  const gaps=stops.slice(0,-1).map((from,index)=>[from,stops[index+1]-from]).sort((a,b)=>b[1]-a[1])
+  const [from,width]=gaps[0]
+  commit([...configuredZones(item),{from:from+width/2,color:'#e1a62a'}])
+ })
+ function commit(zones){
+  snapshot()
+  item.zones=zones.sort((a,b)=>a.from-b.from)
+  draw()
+  render()
+ }
+ function render(){
+  const zones=configuredZones(item)
+  rows.replaceChildren()
+  addZone.disabled=zones.length>=MAX_ZONES
+  for(const [index,zone] of zones.entries()){
+   const row=el(rows,'div','','zoneEditorRow')
+   const limit=el(el(row,'label','Ab Wert'),'input')
+   limit.type='number';limit.step='any';limit.value=zone.from
+   limit.setAttribute('aria-label','Grenzwert Farbzone '+(index+1))
+   const color=el(el(row,'label','Farbe'),'input')
+   color.type='color';color.value=zone.color
+   color.setAttribute('aria-label','Farbe Farbzone '+(index+1))
+   const next=()=>zones.map((entry,n)=>n===index?{from:limit.valueAsNumber,color:color.value}:entry)
+   limit.onchange=()=>{
+    const value=limit.valueAsNumber
+    const {lo,hi}=measurement(undefined,item)
+    if(!Number.isFinite(value)||value<lo||value>=hi||zones.some((entry,n)=>index!==n&&entry.from===value)){
+     status('Farbzonengrenze muss eindeutig sein und innerhalb der Skala liegen.')
+     limit.value=zone.from
+     return
+    }
+    commit(next())
+   }
+   color.onchange=()=>commit(next())
+   const remove=btn(row,'×',()=>commit(zones.filter((_,n)=>n!==index)))
+   remove.setAttribute('aria-label','Farbzone '+(index+1)+' entfernen')
+  }
+ }
+ render()
 }
 function tableColorFields(item){
  return Object.values(item.props||{}).filter(value=>typeof value==='string'&&value.startsWith(item.bind+'[INDEX].'))
@@ -946,8 +1242,9 @@ function table(box,i,key,args,p){
  let cols=i.columns?i.columns.split(',').map(s=>s.trim()).filter(Boolean):[...new Set(Object.values(i.props||{}).filter(x=>x.startsWith(i.bind+'[INDEX].')).map(x=>x.split('[INDEX].')[1]).filter(x=>/^\w+$/.test(x)))]
  const titles={sName:'Name',sState:'Status',bStatusError:'Fehler',bStatusEin:'Ein',sParamName:'Parameter',bStatusFahre:'Fahrt',iStatusZeitwegProz:'Pos. %',lrActTemp:'Ist °C',lrActHumi:'rF %',iStatusDimm:'Dimmung',bBewegungErkannt:'Bewegung',bFreigabeBewegung:'Freigabe',bBewegungTempOff:'Beweg. aus',bStatusBoost:'Boost',sText:'Meldung',sZeitstempel:'Zeit',sBereich:'Bereich',sMeldTxt:'Meldung',bParam_Bool:'Bool',tParam_Time:'Zeit',iParam_Int:'Int',lrParam_Lreal:'Real',diParam_Dint:'Dint',lrUniStatus1:'Wert 1',bUniStatus1:'Status 1'}
  const fields=new Set(tableColorFields(i))
- const textField=i.rowTextColor|| (fields.has('dwTextColor')?'dwTextColor':fields.has('nColor')?'nColor':'')
- const fillField=i.rowBackground|| (fields.has('dwBackgroundColor')?'dwBackgroundColor':fields.has('dwFarbe')?'dwFarbe':'')
+ const textField=i.rowTextColor||(fields.has('dwTextColor')?'dwTextColor':'')
+ const fillField=i.rowBackground||(fields.has('dwBackgroundColor')?'dwBackgroundColor':
+  fields.has('dwFarbe')?'dwFarbe':fields.has('nColor')&&!i.rowTextColor?'nColor':'')
  const messageColumn=i.colorColumn|| (fields.has('nColor')?'sMeldTxt':fields.has('dwFarbe')?'sText':'')
  if(textField||fillField)box.classList.add('plcColors')
  const relay=/^\.?stLEDRelaisStatus$/i.test(i.bind)
@@ -998,13 +1295,25 @@ function table(box,i,key,args,p){
  rows.push([row,names,key+'['+n+']'])
  }
  function visible(){
- const first=Math.max(0,Math.floor(box.scrollTop/(rows[0]?.[0].offsetHeight||25))-1)
- for(const [row,names,rowPath] of rows.slice(first,first+50)){
- const fill=fillField?plcColor(valueAt(rowPath+'.'+fillField)):''
- const color=textField?plcColor(valueAt(rowPath+'.'+textField)):''
+ const observed=new Set()
+ tableDependencies.set(box,observed)
+ const top=box.scrollTop
+ const bottom=top+box.clientHeight
+ let first=0,end=rows.length
+ while(first<end){
+  const middle=(first+end)>>1
+  const [row]=rows[middle]
+  if(row.offsetTop+row.offsetHeight<=top)first=middle+1
+  else end=middle
+ }
+ for(let r=Math.max(0,first-1);r<rows.length;r++){
+ const [row,names,rowPath]=rows[r]
+ if(r>first&&rows[r-1][0].offsetTop>bottom)break
+ const fill=fillField?plcColor(valueAt(rowPath+'.'+fillField,observed)):''
+ const color=textField?plcColor(valueAt(rowPath+'.'+textField,observed)):''
  names.forEach((name,j)=>{
  const paintCell=!messageColumn||cols[j]===messageColumn
- let v=valueAt(name)
+ let v=valueAt(name,observed)
  if(!live&&(name.endsWith('.sName')||relay&&name.endsWith('.sState')))v??=db.labels?.[name.slice(0,name.lastIndexOf('.'))]
  if(typeof v==='number'&&!Number.isInteger(v))v=v.toFixed(2)
  const cell=row.children[1+j],column=cols[j]
@@ -1027,7 +1336,8 @@ function table(box,i,key,args,p){
  })
  }
  }
- visible();box.onscroll=()=>{if(box.isConnected){visible();refreshBindings()}}
+ box.renderRows=visible
+ box.onscroll=()=>{if(box.isConnected){visible();refreshBindings()}}
 }
 
 function action(i,k){return i.actions?.find(a=>a[0]===k)?.[1]}
@@ -1138,7 +1448,7 @@ function interaction(box,i,key,args,parentPage){
  }
  if(i.targets?.[0]==='BTN_Taster_1'&&!pages.some(p=>p.name==='BTN_Taster_1'&&p.items.some(item=>item.localActions?.length))){box.onclick=()=>{const id=i.args.iId||i.args.iID||Object.values(i.args)[0];localSet('GVL_Visu.iAktTasterAuswahl',db.constants?.[id?.toLowerCase()]??id);draw()};return}
  const sel=i.props?.['1999528970']?.match(/^\(GVL_Visu.iAktrSelectRelais = ([1-4])\)$/)
- const family=Object.keys(i.args).find(k=>/Status$/.test(k))?.match(/^st(Jalousie|LEDRelais|LEDDimm|Heizkreis)Status$/)?.[1]
+ const family=Object.keys(i.args||{}).find(k=>/Status$/.test(k))?.match(/^st(Jalousie|LEDRelais|LEDDimm|Heizkreis)Status$/)?.[1]
  const signature=action(i,'SignatureName')
  const command=resolve(i.command,args)||key
  if(signature==='Visu_ToggleInput'&&command){
@@ -1151,7 +1461,7 @@ function interaction(box,i,key,args,parentPage){
  document.querySelector('header select').value=dest.name;openPage(dest)
  }
  else if(sel)box.onclick=()=>{values.set('GVL_Visu.iAktrSelectRelais',Number(sel[1]));draw();status(i.text+' · simuliert')}
- else if(family&&i.targets[0]?.startsWith('BTN_')&&parentPage.name.includes('Grundriss'))box.onclick=()=>{
+ else if(family&&i.targets?.[0]?.startsWith('BTN_')&&parentPage.name.includes('Grundriss'))box.onclick=()=>{
  floorChosen=family;const id=Object.values(i.args)[0]?.match(/\[(\w+)\]/)?.[1]
  if(!id)return
  floorChosen=roomTitle(id)
@@ -1250,10 +1560,25 @@ function paint(parent,p,sx,sy,args,stack){
  }
  box.dataset.target=i.targets?.[0]||'';box.title=[i.hint,key].filter(Boolean).join(' · ')
  const tabs=i.tabs||[]
- const activeTab=tabs[values.get('tab.'+p.name+i.id)||0]
+ const tabIndex=Math.min(values.get('tab.'+p.name+i.id)||0,Math.max(0,tabs.length-1))
+ const activeTab=tabs[tabIndex]
  const child=pages.find(a=>a.name===(activeTab?.target||i.targets?.[0]))
  if(i.image){
  const img=el(box,'img');img.src=i.image.startsWith('media/')?url('/'+i.image):'/'+i.image;img.alt=i.hint||''
+ }else if(i.kind==='TabControl'&&tabs.length){
+ const switcher=el(box,'div','','switcher')
+ tabs.forEach((tab,n)=>{
+  const button=btn(switcher,tab.title||'Register '+(n+1),event=>{
+   event.stopPropagation()
+   if(preview){values.set('tab.'+p.name+i.id,n);draw()}
+  },n===tabIndex?'active':'')
+  button.setAttribute('aria-pressed',String(n===tabIndex))
+ })
+ const body=el(box,'div','','inside')
+ if(child&&!stack.includes(child)&&stack.length<10){
+  const local=frameArguments(child,activeTab.args,args,p)
+  paint(body,child,i.w*sx/child.w,i.h*sy*.90/child.h,local,[...stack,child])
+ }else el(body,'p','Unterseite für dieses Register wählen.')
  }else if(['Frame','TabControl','Drawer'].includes(i.kind)&&child&&!stack.includes(child)&&stack.length<10){
  const local=frameArguments(child,activeTab?.args||i.args,args,p)
  if(project==='homeautomation'&&/^Vis_(EG|OG)Grundriss$/.test(p.name)&&/^BTN_(Licht|Dimm)_/.test(child.name)){
@@ -1264,9 +1589,10 @@ function paint(parent,p,sx,sy,args,stack){
   }
  }
  if(i.kind==='Drawer'){
+  const bottom=i.handlePosition==='Unten'
+  box.classList.toggle('drawerBottom',bottom)
   const frame=el(box,'div','','drawerContent')
-  const collapse=collapsible(box,frame,'drawer/'+p.name+'/'+i.id+'/'+Object.values(local).join('|'),i.text||'Details',i.openInitially??true)
-  frame.style.top='32px'
+  const collapse=collapsible(box,frame,'drawer/'+p.name+'/'+i.id+'/'+Object.values(local).join('|'),i.text||'Details',i.openInitially??true,!bottom)
   paint(frame,child,i.w*sx/child.w,Math.max(1,i.h*sy-32)/child.h,local,[...stack,child])
   if(!preview)collapse.tabIndex=-1
  }else if(child.name==='JalousieBewegAnzeige'&&preview){
@@ -1277,27 +1603,29 @@ function paint(parent,p,sx,sy,args,stack){
  el(box,'span',Number.isFinite(percent)?percent+' %':'—')
  }else if(preview&&project==='homeautomation'&&p.name.includes('Grundriss')&&/^BTN_Thermo_1(?:_2)?$/.test(child.name)){
  const root=local.stHeizkreisStatus
- const temperature=valueAt(root?root+'.lrActTemp':local.lrActTemp)
- box.classList.add('temperatureBadge')
- const states=root?[
-  ['bStatusError','Fehler','!'],['bStatusBoost','Boost','B'],['bStatusStellantriebFaehrt','Antrieb fährt','↕']
- ]:[]
- el(box,'strong',Number.isFinite(temperature)?temperature.toFixed(1)+' °C':'— °C')
- for(const [field,title,mark] of states){
-  const active=valueAt(root+'.'+field)===true
-  if(active){const badge=el(box,'abbr',mark,field==='bStatusError'?'fault':'');badge.title=title}
- }
- }else if(activeTab){
- const switcher=el(box,'div','','switcher')
- tabs.forEach((t,n)=>btn(switcher,t.title,e=>{e.stopPropagation();if(preview){values.set('tab.'+p.name+i.id,n);draw()}},t===activeTab?'active':''))
- const inside=el(box,'div','','inside')
- paint(inside,child,i.w*sx/child.w,i.h*sy*.90/child.h,local,[...stack,child])
+ const states=root?Object.fromEntries(thermostatStates.map(([name,field])=>[name,root+'.'+field])):{}
+ renderTemperature(box,local.lrActTemp||(root?root+'.lrActTemp':''),states)
  }else if(child.name==='VisuPageButton'&&p.name==='MASTER_VISU'){
  const n=Number(local.stVisuPageButton?.match(/\[(\d+)\]/)?.[1])
  box.style.fontSize=Math.max(7,Math.min(i.w*sx/((labels[n-1]?.length||1)*0.63),i.h*sy/3.5))+'px';box.textContent=labels[n-1]||'';box.classList.add('navbutton')
  if(action(i,'Assign33')===page.name)box.classList.add('current')
  }else paint(box,child,i.w*sx/child.w,i.h*sy/child.h,local,[...stack,child])
- }else if(i.kind==='Table')table(box,i,key,args,p)
+ }else if(i.kind==='PageMenu'){
+ const menu=el(box,'nav','','pageMenu')
+ menu.setAttribute('aria-label',i.text||'Seitenmenü')
+ if(!i.links?.length)el(menu,'small','Menüeinträge in den Eigenschaften anlegen')
+ for(const link of i.links||[]){
+  const target=pages.find(candidate=>candidate.name===link.target)
+  const control=btn(menu,link.title||link.target||'Seite auswählen',()=>{
+   if(preview&&target){document.querySelector('header select').value=target.name;openPage(target)}
+  },target===page?'active':'')
+  control.disabled=!preview||!target
+  if(target===page)control.setAttribute('aria-current','page')
+ }
+ }else if(i.kind==='Thermostat')renderThermostat(box,i,key,args)
+ else if(i.kind==='Blind')renderBlind(box,i,value,args)
+ else if(i.kind==='Trend')renderTrend(box,i,key,value)
+ else if(i.kind==='Table')table(box,i,key,args,p)
  else if(i.kind==='ComboBoxInteger'&&Object.keys(i.options||{}).length){
  const select=el(box,'select')
  select.disabled=!preview||readOnlyPath(i.bind,args)||!canWrite(key)||condition(i.disabledWhen,args)
@@ -1327,19 +1655,28 @@ function paint(parent,p,sx,sy,args,stack){
  const slider=el(box,'input');slider.type='range';slider.disabled=!preview||readOnlyPath(i.bind,args)||!canWrite(key)
  slider.min=i.min??i.props?.[1404881523]??0;slider.max=i.max??i.props?.[3837067714]??100;slider.step=i.step??i.props?.[440407611]??1;if(i.props?.['2640826223']==='VERTICAL')slider.className='vertical';slider.value=value??0;slider.oninput=()=>status(key+' = '+slider.value)
  slider.onchange=()=>submitValue(key,Number(slider.value))
- }else if(['Gauge','SignalLamp','DigitalDisplay','Level'].includes(i.kind)){
+ }else if(i.kind==='StatusField'){
+ const known=typeof value==='boolean'||Number.isFinite(value)
+ const owner=describePath(i.bind||'',p)
+ const members=i.statusLabels?i.statusLabels.split(/[,\n]/).map(pair=>{
+  const [number,...parts]=pair.split('=')
+  return [parts.join('=').trim(),number.trim()]
+ }).filter(([label,number])=>label&&/^-?\d+$/.test(number)):owner.shape?.enum
+ const enumLabel=members?.find(([,number])=>Number(number)===value)?.[0]
+ const state=value===true?'on':value===false?'off':known?'value':'unknown'
+ box.classList.add('measurement','statusField')
+ box.dataset.feedback=state
+ el(box,'span',i.text||kinds[i.kind],'widgetCaption')
+ const label=value===true?'Ein':value===false?'Aus':enumLabel??(known?(members?.length?'Unbekannt ('+value+')':String(value)):'Kein Wert')
+ el(box,'strong',({on:'✓',off:'○',value:'●',unknown:'?'})[state]+' '+label)
+ }else if(instrumentKinds.includes(i.kind))renderInstrument(box,i,value,args)
+ else if(['SignalLamp','DigitalDisplay'].includes(i.kind)){
  const m=measurement(value,i)
  box.classList.add('measurement')
  el(box,'span',i.text||kinds[i.kind],'widgetCaption')
- if(i.kind==='Gauge'){
-  const dial=el(box,'canvas')
-  drawGauge(dial,i,value,valueAt(resolve(i.targetValue,args)),i.theme||document.body.dataset.theme)
- }else if(i.kind==='SignalLamp'){
+ if(i.kind==='SignalLamp'){
   box.dataset.feedback=value===true?'on':value===false?'off':'unknown'
   el(box,'span','','signalLamp')
- }else if(i.kind==='Level'){
-  const vessel=el(box,'div','','levelVessel')
-  el(vessel,'span').style.height=m.ratio*100+'%'
  }
  el(box,'strong',i.kind==='SignalLamp'?(value===true?'Ein':value===false?'Aus':'—'):m.label)
  }else{
@@ -1361,8 +1698,15 @@ function paint(parent,p,sx,sy,args,stack){
   box.replaceChildren()
   el(box,'span',i.text||design)
   const momentary=i.kind==='PushSwitch'&&!i.feedback
-  const label=momentary?(feedback?'Gedrückt':'Drücken'):(feedback===true?'Ein':feedback===false?'Aus':'—')
+  const label=feedback===undefined||feedback===null?'Keine Rückmeldung':
+   momentary?(feedback?'Gedrückt':'Drücken'):(feedback===true?'Ein':'Aus')
   el(box,'small',label)
+  if(preview){
+   box.dataset.command=resolve(i.command,args)||key
+   const pending=pendingWrites.has(box.dataset.command)
+   box.setAttribute('aria-busy',String(pending))
+   el(box,'span','Warte auf Bestätigung','writePending').hidden=!pending
+  }
  }
  if(preview&&p.name==='FrameFktTaste'&&i.kind==='Rectangle'&&valueAt(resolve('stFunktionTaster.bFnkt',args))===true){
   box.style.background='#ceefe2';box.style.color='#0f5040'
@@ -1406,14 +1750,30 @@ desk.ondrop=e=>{
  const binding=e.dataTransfer.getData('text/twinvis-binding')
  if(binding){
   const {path,type}=JSON.parse(binding)
-  const ids=/^BOOL$/i.test(type)?['lamp','rocker','push']:/^(?:W?STRING)/i.test(type)?[]:['numeric','speed','bar','level']
+  const declared=describePath(path,page)
+  const inferred=declared.shape||typeShape(type)
+  const dimensions=declared.dims||[]
+  const array=dimensions.length>0
+  const structure=!!inferred.fields.length
+  const numeric=/^(?:u?(?:s|d|l)?int|byte|word|dword|lword|real|lreal)$/i.test(inferred.key)
+  const ids=array?[]:inferred.key==='bool'?['lamp','state','rocker','push']:
+   inferred.enum?['state']:numeric?['numeric','speed','half','bar','level','trend']:[]
   const picker=$('dropOptions');picker.replaceChildren()
   const finish=(kind,preset)=>{add(kind,x,y,preset,path);$('dropDialog').close()}
   for(const id of ids){
    const entry=widgets.find(candidate=>candidate.id===id)
-   btn(picker,entry.name,()=>finish(entry.kind,entry))
+   const preset=id==='state'&&inferred.enum?{...entry,config:{...entry.config,statusLabels:statusMapText(inferred.enum)}}:entry
+   btn(picker,entry.name,()=>finish(entry.kind,preset))
   }
-  btn(picker,'Textanzeige',()=>finish('Label'))
+  if(dimensions.length===1){
+   const [start,count]=dimensions[0]
+   const columns=inferred.fields.filter(([,type,dims])=>!dims?.length&&!typeShape(type).fields.length&&!typeShape(type).dims.length)
+    .map(([field])=>field).join(', ')
+   btn(picker,'Tabelle',()=>finish('Table',{name:'Tabelle',version:'1.0.0',config:{start,count,columns}}))
+  }
+  if(dimensions.length>1)el(picker,'p','Wähle ein Element aus dem mehrdimensionalen Array.','fieldHint')
+  if(!array&&!structure)btn(picker,'Textanzeige',()=>finish('Label'))
+  if(!array&&structure)el(picker,'p','Wähle ein Unterfeld der Struktur.','fieldHint')
   $('dropPath').textContent=path
   $('dropDialog').showModal()
   return
@@ -1548,16 +1908,21 @@ function floorOverview(){
  groups.get(kind).push([name||b.model.hint||b.model.id,b])
  }
  if(!groups.size)return
- const panel=el(canvas,'section','','overview')
+ const sheet=preview&&desk.clientWidth<=650
+ const outer=sheet?el(desk,'section','','floorSheet portable'):canvas
+ const panel=el(outer,'section','','overview')
+ if(sheet)collapsible(outer,panel,'floor-sheet/'+page.name,'Schnellzugriff',false,false)
  panel.style.fontSize=Math.max(9,scale*23)+'px'
  if(!preview)panel.style.pointerEvents='none'
- if(preview&&desk.clientHeight>desk.clientWidth&&manual===null){
+ if(!sheet&&preview&&desk.clientHeight>desk.clientWidth&&manual===null){
  const panelTop=canvas.offsetTop+page.h*scale+12
- {
  desk.append(panel)
  panel.classList.add('portable')
  panel.style.cssText='top:'+panelTop+'px;height:'+Math.max(260,desk.clientHeight-panelTop-14)+'px'
  }
+ if(preview&&details){
+  details.style.opacity='0'
+  details.inert=true
  }
  if(preview&&toggle){
    const header=el(panel,'div','','floorActions')
@@ -1580,7 +1945,6 @@ function floorOverview(){
  }
  if(details){
  if(!preview){panel.classList.add('detailTitle');el(panel,'strong',floorChosen||floor);return}
- details.style.opacity='0';details.style.pointerEvents='none';details.inert=true
  const bar=el(panel,'div','','detailTitle')
  const feedback=Object.entries(details.model.args).find(([name])=>/Status$/i.test(name))
  const path=feedback&&resolve(feedback[1],{})
@@ -1636,7 +2000,7 @@ let navCollapsed=false
 let navGesture=null
 const runtimeFrame=()=>page.fit||'Einpassen'
 const openDrawers=new Map()
-function collapsible(parent,content,key,title,initial=true){
+function collapsible(parent,content,key,title,initial=true,opensDown=true){
  const button=btn(parent,'',()=>show(!openDrawers.get(key)),'drawerHandle')
  let start
  function show(open){
@@ -1649,7 +2013,7 @@ function collapsible(parent,content,key,title,initial=true){
  button.onpointerdown=e=>{start=e.clientY;button.setPointerCapture(e.pointerId)}
  button.onpointerup=e=>{
   if(start!==undefined&&Math.abs(e.clientY-start)>=20){
-   show(e.clientY>start)
+   show((e.clientY>start)===opensDown)
    button.addEventListener('click',event=>event.stopImmediatePropagation(),{capture:true,once:true})
   }
   start=undefined
@@ -1701,11 +2065,14 @@ function draw(){
  renderedPage=page.name
  desk.querySelector(':scope > .portable')?.remove()
  dependencies.clear()
+ renderedTrends.clear()
+ tableDependencies.clear()
  const w=desk.clientWidth,h=desk.clientHeight
  const pad=production?0:16
  const scaleX=(w-2*pad)/page.w,scaleY=(h-2*pad)/page.h
- scale=manual||Math.max(.001,production&&runtimeFrame()==='Ausfüllen'?Math.max(scaleX,scaleY):production&&runtimeFrame()==='Originalgröße'?1:Math.min(scaleX,scaleY))
- const origin=(available,size)=>production&&runtimeFrame()==='Ausfüllen'?(available-size*scale)/2:Math.max(pad,(available-size*scale)/2)
+ const cover=preview&&runtimeFrame()==='Ausfüllen'&&!manual
+ scale=manual||Math.max(.001,cover?Math.max(scaleX,scaleY):preview&&runtimeFrame()==='Originalgröße'?1:Math.min(scaleX,scaleY))
+ const origin=(available,size)=>cover?(available-size*scale)/2:Math.max(pad,(available-size*scale)/2)
  const flow=responsive(page)
  const flowWidth=flow?Math.max(200,Math.min(w-2*pad,Number($('deviceWidth').value)||Infinity)):0
  const width=flow?flowWidth:page.w*scale
@@ -1714,10 +2081,23 @@ function draw(){
  canvas.replaceChildren();Object.assign(canvas.style,{width:width+'px',height:height+'px',left:(flow?(w-width)/2:origin(w,page.w))+'px',top:(flow?pad:preview&&h>w&&page.name.includes('Grundriss')&&manual===null?pad:origin(h,page.h))+'px',background:page.fill||''})
  $('zoom').textContent=Math.round(scale*100)+' %'
  paint(canvas,page,flow?width/page.w:scale,scale,page.previewArgs||{},[page]);floorOverview();addRuntimeNavigation();emptyPageGuide()
+ desk.querySelector('.cropWarning')?.remove()
+ if(cover&&!production&&!flow){
+  const bounds=desk.getBoundingClientRect()
+  const clipped=[...canvas.querySelectorAll('.item')].some(node=>{
+   const operable=node.onclick||node.onpointerdown||node.matches('.Table,.Drawer')||
+    node.querySelector(':scope > input,:scope > select,:scope > button')
+   if(!operable||node.closest('[inert],[hidden]'))return false
+   const area=node.getBoundingClientRect()
+   return area.width&&area.height&&(area.left<bounds.left||area.top<bounds.top||area.right>bounds.right||area.bottom>bounds.bottom)
+  })
+  if(clipped)el(desk,'div','Bedienelemente liegen teilweise außerhalb der Vorschau. Ändere das Bildformat oder wähle „Einpassen“.','cropWarning')
+ }
  renderedFilter=floorFilter
  for(const [key,node] of scrollAreas()){
   const position=scrollPositions.get(key)
-  if(position){node.scrollTo(...position);if(position[1])node.onscroll?.()}
+  if(position)node.scrollTo(...position)
+  node.renderRows?.()
  }
  refreshBindings()
  handles()
@@ -1797,6 +2177,20 @@ function inspect(){
  f.onchange=()=>{
  let value=f.type==='checkbox'?f.checked:f.type==='number'?Number(f.value):f.value
  if(f.type==='number'){
+ if((instrumentKinds.includes(i.kind)||i.kind==='Trend')&&(key==='min'||key==='max')){
+  const {lo,hi}=measurement(undefined,i)
+  if(!f.value||!Number.isFinite(value)||(key==='min'?value>=hi:value<=lo)){
+   status('Das Skalenmaximum muss größer als das Minimum sein.')
+   f.value=obj[key]??def
+   return
+  }
+ }
+ if(i.kind==='Thermostat'&&['setpointMin','setpointMax','setpointStep'].includes(key)){
+  const invalid=!f.value||!Number.isFinite(value)||(key==='setpointMin'?value>=(i.setpointMax??35):
+   key==='setpointMax'?value<=(i.setpointMin??5):value<=0)
+  if(invalid){status('Sollwertgrenzen und Schrittweite prüfen.');f.value=obj[key]??def;return}
+ }
+ if(key==='durationSeconds')value=Math.min(3600,Math.max(10,value))
  if(['w','h','size','count'].includes(key))value=Math.max(1,value)
  if(key==='alpha')value=Math.min(100,Math.max(0,value))
  if(['border','radius'].includes(key))value=Math.max(0,value)
@@ -1867,6 +2261,24 @@ function inspect(){
  const data=group('Datenbindung')
  p.insertBefore(data.parentElement,a.parentElement)
  field(data,'Variable','bind','','bind')
+ if(i.kind==='StatusField'){
+  field(data,'Statusnamen (optional)','statusLabels').placeholder='0=Aus, 1=Bereit, 2=Störung'
+ }
+ if(i.kind==='Thermostat'){
+  field(data,'Sollwertvariable','setpoint','','bind').placeholder='Optional · numerisch'
+  for(const [name,,label] of thermostatStates)field(data,label,name,'','bind').placeholder='Optional · BOOL'
+  field(data,'Einheit','unit','°C')
+  field(data,'Nachkommastellen','precision',1)
+  field(data,'Sollwert Minimum','setpointMin',5).step='any'
+  field(data,'Sollwert Maximum','setpointMax',35).step='any'
+  field(data,'Schrittweite Plus/Minus','setpointStep',.5).step='any'
+ }
+ if(i.kind==='Blind'){
+  for(const [name,label] of blindCommands)field(data,'Befehl '+label,name,'','bind').placeholder='Optional · BOOL'
+  field(data,'Fährt auf','movingUp','','bind').placeholder='Optional · BOOL'
+  field(data,'Fährt ab','movingDown','','bind').placeholder='Optional · BOOL'
+  field(data,'Störung','fault','','bind').placeholder='Optional · BOOL'
+ }
  if(i.kind==='ComboBoxInteger'){
  const pick=field(data,'Textliste','listname','',['',...Object.keys(db.lists||{})])
  pick.addEventListener('change',()=>{i.options=db.lists?.[i.listname]||{};draw();inspect()})
@@ -1887,17 +2299,13 @@ function inspect(){
  field(data,'Spalten','columns','').placeholder='sName, bStatus'
  for(const cell of page.items.filter(t=>t.tableOwner===i.id))btn(data,'Zelle · '+cell.bind.split('.').at(-1),()=>select(cell))
  }
- if(['Frame','TabControl','Drawer'].includes(i.kind)){
- if(i.kind==='Drawer')field(data,'Beim Start geöffnet','openInitially',true)
- const targetField=field(data,'Unterseite',0,'',['',...pages.map(a=>a.name)],i.targets)
- targetField.addEventListener('change',()=>inspect())
- const child=pages.find(p=>p.name===i.targets[0])
- if(child){
+ function inspectFrameBindings(container,child,args){
+  if(!child)return
   const declared=pageInterface(child)
   for(const param of declared){
-   const input=field(data,param.name,param.name,'','bind',i.args)
+   const input=field(container,param.name,param.name,'','bind',args)
    input.title=param.direction+' '+iecType(param.type,param.dims)
-   const check=el(data,'small','','binding-check')
+   const check=el(container,'small','','binding-check')
    const update=()=>{
     const verdict=checkFrameBinding(param,input.value,page)
     check.textContent=verdict.text
@@ -1905,21 +2313,72 @@ function inspect(){
    }
    input.addEventListener('input',update);input.addEventListener('change',update);update()
   }
-  for(const name of Object.keys(i.args))if(!declared.some(p=>p.name.toLowerCase()===name.toLowerCase()))
-   field(data,name,name,'','bind',i.args).title='Vorhandene Verknüpfung'
-  btn(data,'Unterseite öffnen',()=>openPage(child,[...frameTrail,page.name]))
-  btn(data,'Schnittstelle der Unterseite',()=>{openPage(child,[...frameTrail,page.name]);editInterface(child)})
+  for(const name of Object.keys(args))if(!declared.some(p=>p.name.toLowerCase()===name.toLowerCase()))
+   field(container,name,name,'','bind',args).title='Vorhandene Verknüpfung'
+  btn(container,'Unterseite öffnen',()=>openPage(child,[...frameTrail,page.name]))
+  btn(container,'Schnittstelle der Unterseite',()=>{openPage(child,[...frameTrail,page.name]);editInterface(child)})
  }
+ if(i.kind==='TabControl'&&Array.isArray(i.tabs)){
+  const targets=['',...pages.filter(candidate=>candidate!==page).map(candidate=>candidate.name)]
+  for(const [index,tab] of i.tabs.entries()){
+   const tabGroup=el(data,'details','','tabProperties')
+   tabGroup.open=true
+   el(tabGroup,'summary',tab.title||'Register '+(index+1))
+   field(tabGroup,'Registertitel','title','',null,tab).addEventListener('change',()=>inspect())
+   field(tabGroup,'Unterseite','target','',targets,tab).addEventListener('change',()=>inspect())
+   inspectFrameBindings(tabGroup,pages.find(candidate=>candidate.name===tab.target),tab.args||{})
+   btn(tabGroup,'Register entfernen',()=>{snapshot();i.tabs.splice(index,1);inspect();draw()})
+  }
+  btn(data,'Register hinzufügen',()=>{
+   snapshot();i.tabs.push({title:'Register '+(i.tabs.length+1),target:'',args:{}});inspect();draw()
+  })
+ }else if(['Frame','TabControl','Drawer'].includes(i.kind)){
+  if(i.kind==='Drawer'){
+   field(data,'Beim Start geöffnet','openInitially',true)
+   field(data,'Griffposition','handlePosition','Oben',['Oben','Unten'])
+  }
+  const targetField=field(data,'Unterseite',0,'',['',...pages.map(a=>a.name)],i.targets)
+  targetField.addEventListener('change',()=>inspect())
+  inspectFrameBindings(data,pages.find(p=>p.name===i.targets[0]),i.args||{})
  }
- if(['Gauge','DigitalDisplay','Level','Meter360'].includes(i.kind)){
+ if(i.kind==='PageMenu'){
+  const menu=group('Seitenmenü')
+  const targets=['',...pages.map(candidate=>candidate.name)]
+  for(const [index,link] of (i.links||[]).entries()){
+   const entry=el(menu,'div','','pageMenuEntry')
+   field(entry,'Menütext','title','',null,link)
+   field(entry,'Menüziel','target','',targets,link)
+   btn(entry,'Eintrag '+(index+1)+' entfernen',()=>{snapshot();i.links.splice(index,1);inspect();draw()})
+  }
+  btn(menu,'Menüeintrag hinzufügen',()=>{
+   snapshot();(i.links??=[]).push({title:'',target:''});inspect();draw()
+  })
+ }
+ if([...instrumentKinds,'DigitalDisplay','Meter360','Trend'].includes(i.kind)){
   const measure=group('Messwert')
   field(measure,'Einheit','unit');field(measure,'Nachkommastellen','precision',1)
-  field(measure,'Skala Minimum','min',0);field(measure,'Skala Maximum','max',100)
+  field(measure,'Skala Minimum','min',0).step='any';field(measure,'Skala Maximum','max',100).step='any'
+  if(i.kind==='Trend'){
+   const length=field(measure,'Zeitfenster in Sekunden','durationSeconds',60)
+   length.min=10;length.max=3600
+  }
   if(i.kind==='Gauge'){
    field(measure,'Kreisbogen (Grad)','arc',270)
-   field(measure,'Warnung ab','warnAt',75)
-   field(measure,'Alarm ab','alarmAt',90)
-   field(measure,'Sollwertmarke','targetValue','','bind')
+  }
+  if(instrumentKinds.includes(i.kind)){
+   field(measure,'Sollwertvariable','targetValue','','bind')
+   const fixed=field(measure,'Fester Sollwert','targetSetpoint',0)
+   fixed.value=i.targetSetpoint??''
+   fixed.placeholder='Optional'
+   fixed.step='any'
+   fixed.onchange=()=>{
+    snapshot()
+    if(Number.isFinite(fixed.valueAsNumber))i.targetSetpoint=fixed.valueAsNumber
+    else delete i.targetSetpoint
+    draw()
+   }
+   field(measure,'Grundfarbe','zoneColor',(i.theme||document.body.dataset.theme)==='Retro'?'#3d7158':'#23836b','color')
+   editInstrumentZones(measure,i)
   }
  }
  const style=group('Darstellung')
@@ -2004,6 +2463,92 @@ $('newProjectForm').onsubmit=async e=>{
 function releaseButtons(enabled){
  $('openPublished').disabled=$('launchRuntime').disabled=!enabled
 }
+let networkStatus=null,networkBusy=false
+function renderNetwork(){
+ const active=networkStatus?.active
+ const http=$('lanTransport').value==='http'
+ if(http)$('lanLogin').value='none'
+ $('lanLogin').disabled=http||networkBusy
+ const login=$('lanLogin').value
+ const mode=$('lanADS').checked&&$('lanOperate').checked?'Anzeigen und Bedienen':'Anzeigen'
+ $('lanRights').textContent=({none:mode+' für alle erreichbaren Geräte im gewählten Netz.',
+  tablet:mode+' mit dem Kennwort für diesen Start.',accounts:mode+' nach zugewiesener Rolle.'})[login]
+ $('lanAccounts').hidden=login!=='accounts'
+ $('lanHint').textContent=live?.session?'Verwendet die aktuelle SPS-Verbindung.':
+  networkStatus?.profile?'Verwendet die zuletzt gespeicherte SPS-Verbindung.':'Für SPS-Werte zuerst unter ADS-Verbindung mit der SPS verbinden.'
+ $('lanADS').disabled=!(networkStatus?.profile||live?.session)||networkBusy
+ $('lanOperate').disabled=$('lanADS').disabled||!$('lanADS').checked
+ $('lanStart').disabled=networkBusy||!networkStatus?.published||!!active
+ $('lanSave').disabled=networkBusy||!networkStatus
+ $('lanStop').disabled=networkBusy||!active
+ $('lanActive').hidden=!active
+ $('lanURL').value=active?.url||''
+ $('lanPassword').value=active?.password||''
+ $('lanCredential').hidden=!active?.user
+ if(active){
+  $('lanOpen').href=active.url
+  $('lanMode').textContent='Version '+active.revision+' · '+active.settings.transport.toUpperCase()+
+   (active.settings.login==='none'?' · Ohne Anmeldung':' · Mit Anmeldung')+
+   (active.settings.operate?' · ADS lesen und bedienen':active.settings.ads?' · ADS lesen':' · Ohne SPS')
+ }
+}
+async function updateNetwork(action){
+ if(networkBusy)return
+ networkBusy=true
+ renderNetwork()
+ try{
+  const settings={ip:$('lanIP').value.trim(),network:$('lanNetwork').value.trim(),port:$('lanPort').valueAsNumber,
+   transport:$('lanTransport').value,login:$('lanLogin').value,ads:$('lanADS').checked,operate:$('lanOperate').checked}
+  networkStatus=await request('/runtime/network',action?{action,settings,session:live?.session}:undefined)
+  const config=networkStatus.settings
+  for(const [id,key] of [['lanIP','ip'],['lanNetwork','network'],['lanPort','port'],['lanTransport','transport'],['lanLogin','login']]){
+   $(id).value=config[key]
+  }
+  $('lanADS').checked=config.ads
+  $('lanOperate').checked=!!config.operate
+  renderAccounts()
+  $('lanMessage').textContent=({start:'LAN-Runtime läuft.',stop:'LAN-Runtime gestoppt.',
+   save:networkStatus.active?'Gespeichert. Änderungen gelten beim nächsten Start.':'Einstellungen gespeichert.'})[action]||''
+ }catch(error){$('lanMessage').textContent=error.message}
+ finally{networkBusy=false;renderNetwork()}
+}
+function renderAccounts(selected=$('lanAccountList').value){
+ const options=$('lanAccountList')
+ options.replaceChildren()
+ el(options,'option','Neues Konto').value=''
+ for(const account of networkStatus?.accounts||[])el(options,'option',account.name).value=account.name
+ options.value=selected
+ if(options.selectedIndex<0)options.value=''
+ loadAccount()
+}
+function loadAccount(){
+ const account=networkStatus?.accounts?.find(item=>item.name===$('lanAccountList').value)
+ $('lanAccountName').value=account?.name||''
+ $('lanAccountName').readOnly=!!account
+ $('lanAccountPassword').value=''
+ $('lanAccountRole').value=account?.role||'view'
+ $('lanAccountEnabled').checked=account?.enabled??true
+}
+$('lanAccountList').onchange=loadAccount
+$('lanAccountSave').onclick=async()=>{
+ if(networkBusy)return
+ networkBusy=true
+ $('lanAccountSave').disabled=true
+ const name=$('lanAccountName').value.trim()
+ try{
+  networkStatus=await request('/runtime/network',{action:'account',name,password:$('lanAccountPassword').value,
+   role:$('lanAccountRole').value,enabled:$('lanAccountEnabled').checked})
+  renderAccounts(name)
+  $('lanAccountMessage').textContent='Konto gespeichert.'
+ }catch(error){$('lanAccountMessage').textContent=error.message}
+ finally{networkBusy=false;$('lanAccountSave').disabled=false;renderNetwork()}
+}
+$('lanTransport').onchange=$('lanLogin').onchange=$('lanADS').onchange=$('lanOperate').onchange=renderNetwork
+for(const [id,action] of [['lanStart','start'],['lanStop','stop'],['lanSave','save']])$(id).onclick=()=>void updateNetwork(action)
+$('lanCopy').onclick=async()=>{
+ try{await navigator.clipboard.writeText($('lanURL').value);$('lanMessage').textContent='Adresse kopiert.'}
+ catch{$('lanURL').select();$('lanMessage').textContent='Adresse mit Strg+C kopieren.'}
+}
 async function loadRelease(){
  const response=await request('/published.json').catch(()=>null)
  renderReleasePicker(response?.start)
@@ -2016,6 +2561,7 @@ $('publish').onclick=async()=>{
   const release=await request('/publish',{revision,start:$('startPage').value})
   $('runtimeMessage').textContent='Version '+release.revision+' veröffentlicht.'
   releaseButtons(true)
+  if(networkStatus){networkStatus.published=true;renderNetwork()}
  }catch(error){$('runtimeMessage').textContent=error.message}
 }
 $('openPublished').onclick=()=>void startRuntime(false)
@@ -2325,7 +2871,8 @@ if(!preview)request('/projects',undefined,false).then(entries=>{
 }).catch(()=>{})
 for(const theme of themes)el($('projectTheme'),'option',theme)
 $('projectTheme').onchange=()=>{
- settings.theme=$('projectTheme').value;dirty=true;applyTheme();draw();status('Design geändert · zum Übernehmen speichern')
+ rememberEdit([settings.theme,'theme'])
+ settings.theme=$('projectTheme').value;applyTheme();draw();inspect();status('Design geändert · zum Übernehmen speichern')
 }
 applyTheme()
 arrange();new ResizeObserver(draw).observe(desk);openPage(page)

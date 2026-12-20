@@ -6,9 +6,9 @@
 
 | ID | Stand | Aufgabe und Nachweis |
 |---|---|---|
-| 1A | Begonnen | Meldungen zuerst. Synthetische Tabelle mit nColor und dwFarbe, Zellzuordnung und Nullwert prüfen. Schwarz, Rot, Gelb, Cyan, Grün und fehlende Farbe gemäß Vorlage. Nur die vorgesehene Zelle ändern. Auswahl, Hover, Zeit und Quittierung erhalten. |
-| 1B | Begonnen | Log mit dwTextColor und dwBackgroundColor. Bytefolge und Alpha mit Referenz abgleichen. Scrollen, Zeilenwechsel, Seitenwechsel, Live-Update und Wiederverbindung ohne Sprung oder falsche Altwerte. Nur relevante Lesepfade aktualisieren. LAN nach 3B erneut prüfen. |
-| 1C | Begonnen | EG und OG mit Heizkreis-Frame und direktem Messwert vergleichen. Temperatur groß und einheitlich, Boost, Antriebsbewegung, Fehler, fehlende Daten unterscheidbar. Optionales ausblenden. Als allgemeines Element unter 4D verfügbar machen. |
+| 1A | Browser geprüft | Synthetische Tabelle mit nColor und dwFarbe, Zellzuordnung und Nullwert. Schwarz, Rot, Gelb, Cyan, Grün und fehlende Farbe gemäß Vorlage. Quittierung am Original noch abnehmen. |
+| 1B | Browser geprüft | Log mit dwTextColor und dwBackgroundColor. Scrollen, Zeilenwechsel, Live-Update und Wiederverbindung ohne Sprung. Teiltransparenz, Geräte und LAN nach 3B prüfen. |
+| 1C | Browser geprüft | Allgemeines Thermostat-Werkzeug mit Temperatur und optionaler Rückmeldung. EG und OG mit Heizkreis-Frame und direktem Messwert am Original vergleichen. |
 | 1D | Begonnen | Gemeinsame editierbare Schriftstufen, aktive Kopfanzeigen und Zustandsfelder mit lesbarem Vordergrund. Normaltext möglichst 4,5 zu 1. Alle Designs prüfen. |
 
 ## 2 · Fläche und Bedienung
@@ -23,20 +23,20 @@
 
 | ID | Stand | Aufgabe und Nachweis |
 |---|---|---|
-| 3A | Offen | Lokale Einstellungen pro Veröffentlichung unter Runtime → Netzwerk. Adresse, Port, Netz, Transport, Anmeldung, Rolle, Start/Stopp, aktive URL mit Kopieren. Bestehendes HTTPS mit Anmeldung und Lesen erhalten. HTTP oder HTTPS ohne Anmeldung ausdrücklich wählbar. Gemeinsame Rechte klar anzeigen. |
-| 3B | Offen | Lesepfade aus veröffentlichter Seite einschließlich verschachtelter Frames, Tabellen, Farbfelder und Sichtbarkeit ableiten. Nur zum Ziel passende Profile. Entwurf, Typkatalog und Verwaltung getrennt halten. Erlaubte und gesperrte Pfade mit zwei Clients testen. |
-| 3C | Offen | HTTPS mit eigenen lokalen Konten, Passwortwechsel, Deaktivierung und Rollen Anzeigen/Bedienen. Etablierte Passwort-Hashfunktion. Keine Passwörter über HTTP. Netz, Host und Origin prüfen. Sitzungen nach Rechtewechsel neu bewerten. |
-| 3D | Offen | Bedienen nach expliziter Betriebsfreigabe auch ohne Konto im gewählten LAN. Nur veröffentlichte Aktionen über Gateway. Ziel, Typ, Index, Bereich, Tasterrücknahme und konkurrierende Clients prüfen. Gelöschte Importaktionen und lokale Einzelfreigaben dürfen keine zusätzlichen LAN-Rechte erzeugen. Danach Gerätetest und README. |
+| 3A | Browser geprüft | Lokale Einstellungen pro Projekt. Adresse, Port, Netz, Transport, Anmeldung, Start/Stopp, aktive URL mit Kopieren. Zweites physisches Gerät ausstehend. |
+| 3B | Testziel geprüft | Ableitung von Lesepfaden aus der Veröffentlichung, inklusive verschachtelter Frames und Tabellen. Sonderausdrücke und importierte Seiten separat abnehmen. |
+| 3C | Browser geprüft | HTTPS mit eigenen Konten, Passwortwechsel, Deaktivierung und Rollen Anzeigen/Bedienen. Netz, Host und Origin werden am Viewer geprüft. |
+| 3D | Testziel geprüft | Explizite Bedienfreigabe, Rücklesen, Indexgrenzen, Abbruch beim Taster und Rollenprüfung. Langzeitbetrieb, automatische ADS-Wiederverbindung, Zweitgerät und vollständige importierte Funktionsabnahme stehen aus. |
 
 ## 4 · Werkzeuge und Designs
 
 | ID | Stand | Aufgabe und Nachweis |
 |---|---|---|
-| 4A | Begonnen | Kategorien, Suche, Vorschaukacheln, Hilfe, Klick und Ziehen. Variablen nach aufgelöstem Typ zuordnen. Pflichtfelder, optionale Rückmeldung, Einheit und Zustandsvorschau zeigen. Unpassende Zuordnung erklären. |
-| 4B | Begonnen | Dreh- und Wippschalter, Druck- und Leuchttaster, Signallampe und BOOL/ENUM-Statusfeld. Befehl und Rückmeldung getrennt. Unbekannt, ausstehend und Aus erkennbar. Taster bei Fokus- oder Verbindungsverlust prüfen. |
-| 4C | Begonnen | Rundinstrument, Halbkreis, Balken und Füllstand. Grenzen, Einheit, Dezimalstellen, frei wählbare Farbzonen und optionale Sollwertmarke. Ungültig, Null, Grenzwert und Überlauf testen. |
-| 4D | Teilweise | Parametrierbare Thermostat- und Jalousiebausteine, Meldungstabelle, Log, Trend, Register, Seitenmenü, Drawer mit Richtung und Anfangszustand. Jedes Werkzeug aus leerem Projekt gemäß Bindungstabelle in PLAN testen und dokumentieren. |
-| 4E | Begonnen | Modern, Classic, Retro global oder pro Element. Schrift, Abstand, Farbe und Instrumente. Lokale Ausnahme, Skala und Bindung nach Stilwechsel, Undo, Neuladen und Veröffentlichung erhalten. |
+| 4A | Teilweise geprüft | Vorschaukacheln, Suche, Klick und Ziehen. Passende Werkzeuge für aufgelöste Variablentypen, inklusive Tabelle aus Struktur-Array. Gemeinsame Anzeige von Pflichtbindung und optionalen Rückmeldungen offen. |
+| 4B | Teilweise geprüft | BOOL/ENUM-Statusfeld, ausstehender Schreibbefehl und fehlende Rückmeldung sichtbar. Getrennte Leuchtrückmeldung und Tasterabbruch auf einem Touchgerät abnehmen. |
+| 4C | Browser geprüft | Rundinstrument, Halbkreis, Balken und Füllstand mit bearbeitbaren Skalen, Farbzonen und fester oder gebundener Sollwertmarke. Tests aus einem neuen, veröffentlichten Projekt. |
+| 4D | Testziel geprüft | Thermostat, Jalousie, Live-Trend, Logtabelle, Register, Seitenmenü und Klapppanel in eigenen HMI-Projekten. Zweitgerät und Anlagenvergleich bleiben offen. |
+| 4E | Browser geprüft | Modern, Classic und Retro global oder pro Element. Projektstil rückgängig machen und wiederholen. Lokale Ausnahme, Skala und Bindung in der veröffentlichten Runtime geprüft. |
 | 4F | Begonnen | Einzelvorlage zu deklarativem Paket erweitern. Manifest und Beispieldatei dokumentieren. Vorschau, stabile ID, Version, Kategorie, Hilfe, DUTs, Parameter, Richtungen, Vorgaben, Elemente und Frames. Konflikte und Abhängigkeiten prüfen, atomar importieren. Version fixieren, Update vorab anzeigen, zurückrollen. Visueller Werkzeugbaukasten erst später. |
 
 ## 5 · Einstieg und responsive Seiten

@@ -198,15 +198,45 @@ dialog textarea{display:block;width:100%;min-height:180px;padding:12px;border:1p
 .runtime-error{top:12px;bottom:auto}
 
 /* Runtime-Status und Bedienelemente */
-.plcColors .plcColor{padding:3px 6px;border-radius:3px;white-space:normal;overflow-wrap:anywhere}
+:root{
+ --hmi-caption:clamp(11px,.9vw,15px);
+ --hmi-reading:clamp(12px,1.15vw,20px);
+ --hmi-heading:clamp(16px,1.6vw,27px);
+}
+.overview .floorTitle strong,.overview>.detailTitle strong{font-size:var(--hmi-heading)}
+.overview .floorTitle small,.overview small.lightLabel{font-size:var(--hmi-caption)}
+.overview .quick .reading strong{font-size:var(--hmi-reading)}
+.plcColors button span:not(:first-child){padding:3px 6px}
+.plcColors .plcColor{border-radius:3px}
 .plcColors button.active{box-shadow:inset 3px 0 #1b7fac}
 .production #canvas{box-shadow:none}
-.temperatureBadge{display:flex;align-items:center;justify-content:center;gap:3px;color:#213b4f;background:#f9fcff;border:1px solid #c1d5e0;font-size:clamp(11px,1.15vw,20px)!important;white-space:nowrap;overflow:visible}
+.temperatureBadge{display:flex;align-items:center;justify-content:center;gap:3px;color:#213b4f;background:#f9fcff;border:1px solid #c1d5e0;white-space:nowrap;overflow:visible}
+.temperatureBadge:not(.thermostatWidget){font-size:var(--hmi-reading)!important}
 .temperatureBadge abbr{font-size:.72em;padding:1px 3px;color:white;background:#236a76;border-radius:3px;text-decoration:none}
 .temperatureBadge abbr.fault{background:#a92628}
+.thermostatActual{width:100%;border-radius:4px;padding:.25em}
+.thermostatSetpoint{display:flex;align-items:end;justify-content:center;flex-wrap:wrap;gap:.25em;width:100%;font-size:.85em}
+.thermostatSetpoint label{display:grid;text-align:left;gap:2px}
+.thermostatSetpoint input{width:5.5em;padding:.2em .3em}
+.setpointResult{flex-basis:100%}
+.blindPosition{min-height:0;flex:1;display:grid;grid-template-rows:minmax(24px,1fr) auto;justify-items:center;gap:4px}
+.blindTrack{width:4em;max-width:100%;min-height:24px;border:1px solid #61788a;border-radius:4px;overflow:hidden;background:#e6f0f8}
+.blindTrack span{display:block;background:repeating-linear-gradient(#64899d 0 5px,#3b657c 5px 7px)}
+.blindCommands{display:flex;justify-content:center;flex-wrap:wrap;gap:3px}
+.blindCommands button{position:relative;padding:.25em .6em;font-size:.85em}
+.blindCommands .writePending{width:max-content;max-width:7em;bottom:auto;top:100%;z-index:1}
+.blindFeedback{font-size:.85em}
+.trendWidget canvas{min-height:30px;width:100%;object-fit:fill}
+.trendHeading{display:flex;align-items:baseline;justify-content:space-between;gap:.5em;width:100%;font-size:.85em}
 .floorActions{display:flex;align-items:center;justify-content:space-between;gap:.45em;flex:none}
 .floorActions .DipSwitch{position:static;min-height:32px;padding:4px 10px;margin-left:auto;flex:none;font-size:max(12px,.82em)}
 .tasterPane{position:relative;max-width:100%;margin:auto}
+.floorSheet{position:fixed;inset:auto 8px 48px;display:grid;z-index:15;pointer-events:none}
+.floorSheet>.drawerHandle{position:relative;inset:auto;justify-self:start;pointer-events:auto}
+.floorSheet>.overview{position:relative;inset:auto;width:100%;height:min(58dvh,460px);font-size:15px!important;pointer-events:auto;overflow:auto;transition:height .18s ease,opacity .18s ease}
+.floorSheet>.drawerClosed{height:0;padding:0;border:0;gap:0;opacity:0;pointer-events:none;overflow:hidden}
+.cropWarning{position:absolute;inset:8px 8px auto;padding:10px;z-index:18;background:#fff3dd;color:#7a3310;border:1px solid #d59857;border-radius:8px;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.floorSheet>.overview{transition:none}}
 .navigationHandle{position:absolute;right:8px;bottom:9%;z-index:16;background:#f9fcff;border:1px solid #aebfce;color:#19394f;font-size:clamp(12px,1.15vw,16px);min-height:32px;touch-action:none}
 .production .navbutton,.production .item[title$="GVL_Visu.bQuitError"]{transition:transform .19s ease,opacity .19s ease}
 .navFolded{opacity:0;transform:translateY(100%);pointer-events:none!important}
@@ -214,21 +244,53 @@ dialog textarea{display:block;width:100%;min-height:180px;padding:12px;border:1p
 #list .toolCategory summary{color:#224665;font-weight:600}
 #list .toolCategory button{width:100%;white-space:normal}
 .toolHelp{margin:0 10px 8px;font-size:11px;color:#4f6378}
+.toolSample{flex:0 0 42px;display:grid;place-items:center;min-height:32px;background:#e6f0f3;border-radius:4px;font-weight:650;color:#23455a}
+.toolSample canvas{display:block;width:40px;height:auto}
 .toolImport{display:block;margin:10px 0;font-weight:600}
 .toolImport input{margin-top:5px;width:100%}
 .measurement{display:flex;flex-direction:column;justify-content:center;gap:4px;padding:6px;background:#f4f9fd;color:#183852;min-width:0}
 .widgetCaption{font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .measurement canvas{flex:1;min-height:0;max-width:100%;height:auto;object-fit:contain}
+.statusField strong{border-radius:4px;padding:.2em .5em;background:#dceaf5;color:#173b57}
+.statusField[data-feedback=on] strong{background:#d7efe3;color:#14482e}
+.statusField[data-feedback=off] strong,.statusField[data-feedback=unknown] strong{background:#e8eef3;color:#344b5e}
+.writePending{position:absolute;inset:auto 0 0;background:#fff2cf;color:#5a3907;font-size:.72em;pointer-events:none}
 .signalLamp{height:1.6em;width:1.6em;border-radius:50%;background:#a5afb8;border:3px solid #eff4f8;box-shadow:0 0 0 1px #52667b}
 [data-feedback=on]>.signalLamp{background:#168659;box-shadow:0 0 0 1px #527973,0 0 9px #03926066}
 [data-feedback=unknown]>.signalLamp{background:repeating-linear-gradient(45deg,#a5afb8 0 4px,#d8dfe4 4px 8px)}
-.levelVessel{flex:1;width:40%;min-height:18px;border:1px solid #9db4c5;background:#e4edf4;display:flex;align-items:flex-end;border-radius:6px;overflow:hidden}
-.levelVessel span{display:block;width:100%;background:#268679}
+.instrumentReadout{display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;gap:4px .65em;line-height:1.15}
+.instrumentSetpoint{color:#25468c;font-size:.78em}
+.instrumentOverflow{color:#762017;font-size:.78em;font-weight:650}
+.linearScale{position:relative;display:grid;grid-template-columns:1fr 1fr;width:94%;gap:3px;font-size:.72em}
+.BarGauge .instrumentTrack{grid-column:span 2;height:1.25em}
+.instrumentMin{text-align:left}.instrumentMax{text-align:right}
+.Level .linearScale{flex:1;min-height:24px;width:62%;grid-template-columns:1fr auto;grid-template-rows:1fr 1fr}
+.Level .instrumentTrack{grid-row:span 2;width:100%;min-width:16px}
+.Level .instrumentMin{grid-column:2;grid-row:2;align-self:end}
+.Level .instrumentMax{grid-column:2;grid-row:1;align-self:start}
+.instrumentTrack{position:relative;border:1px solid #596e84;border-radius:4px}
+.instrumentTrack span{position:absolute;pointer-events:none}
+.instrumentUnfilled{inset:0 0 0 var(--reading);background:#f8fbff9c}
+.Level .instrumentUnfilled{inset:0 0 var(--reading)}
+.instrumentActual,.instrumentTarget{z-index:1;inset:-1px auto -1px clamp(1px,var(--reading),calc(100% - 1px));transform:translateX(-50%);width:3px;background:#17283f}
+.instrumentTarget{inset:-4px auto -4px clamp(1px,var(--reading),calc(100% - 1px));background:#2958b3;outline:1px solid white}
+.Level .instrumentActual,.Level .instrumentTarget{inset:auto -1px clamp(1px,var(--reading),calc(100% - 1px));transform:translateY(50%);width:auto;height:3px}
+.Level .instrumentTarget{inset:auto -4px clamp(1px,var(--reading),calc(100% - 1px))}
+.zoneEditor{display:grid;gap:5px;margin-top:8px}
+.zoneEditorRow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:5px;align-items:end}
+.zoneEditorRow input{width:100%;min-width:0}
+.tabProperties{padding:5px;border:1px solid #dfe8f3;border-radius:4px}
 body[data-theme=Classic] .measurement:not([data-theme]),.measurement[data-theme=Classic],body[data-theme=Classic] .item[data-design]:not([data-theme]),.item[data-theme=Classic][data-design]{border-radius:1px;background:#e6ecf1;border:2px solid #7e94a7;color:#213348}
 body[data-theme=Retro] .measurement:not([data-theme]),.measurement[data-theme=Retro],body[data-theme=Retro] .item[data-design]:not([data-theme]),.item[data-theme=Retro][data-design]{background:#faf0d9;border:2px solid #91784e;color:#503b23;font-family:Georgia,serif;box-shadow:inset 0 0 0 3px #ddc69b}
 .drawerContent{position:absolute;inset:32px 0 0;overflow:auto;transition:opacity .19s ease,transform .19s ease}
 .drawerClosed{transform:translateY(-8px);opacity:0;pointer-events:none}
 .drawerHandle{position:absolute;z-index:3;inset:0 0 auto;height:32px;touch-action:none;background:#dcecf6;color:#19394f}
+.drawerBottom .drawerContent{inset:0 0 32px}
+.drawerBottom .drawerHandle{inset:auto 0 0}
+.drawerBottom .drawerContent.drawerClosed{transform:translateY(8px)}
+.pageMenu{display:grid;grid-auto-rows:minmax(30px,auto);align-content:start;gap:4px;width:100%;height:100%;overflow:auto;padding:5px}
+.pageMenu button.active{background:#d7eee9;color:#115549}
+.pageMenuEntry{padding:5px;border:1px solid #dfe8f3;border-radius:4px}
 .flowLayout>.item{font-size:clamp(14px,1.2vw,19px)!important}
 .flowLayout .widgetCaption{font-size:inherit}
 @media (prefers-reduced-motion:reduce){.production .navbutton,.production .item[title$="GVL_Visu.bQuitError"],.drawerContent{transition:none}}

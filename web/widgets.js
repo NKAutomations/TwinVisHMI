@@ -5,18 +5,26 @@ export const widgets=[
  ['push','Schalten','Drucktaster','PushSwitch','BOOL · Drücken setzt, Loslassen nimmt zurück.',{design:'Drucktaster'}],
  ['lit','Schalten','Leuchttaster','PushSwitch','BOOL · Tastbefehl und separate Statusleuchte.',{design:'Leuchttaster'}],
  ['lamp','Anzeigen','Signallampe','SignalLamp','BOOL · Ein, Aus und unbekannter Zustand.',{}],
+ ['state','Anzeigen','Statusfeld','StatusField','BOOL oder ENUM · Text und Symbol für den aktuellen Zustand.',{}],
  ['numeric','Anzeigen','Digitalanzeige','DigitalDisplay','Zahl · Messwert und Einheit.',{}],
- ['speed','Messinstrumente','Tachometer','Gauge','Zahl · Zeiger, Skala und Grenzbereiche.',{arc:270}],
- ['half','Messinstrumente','Halbkreis','Gauge','Zahl · Halbrunde Skala mit Farbzonen.',{arc:180}],
- ['bar','Messinstrumente','Balkenanzeige','Meter360','Zahl · Horizontale Anzeige von Minimum bis Maximum.',{}],
- ['level','Messinstrumente','Füllstand','Level','Zahl · Vertikale Anzeige von Minimum bis Maximum.',{}],
- ['temperature','Gebäude','Temperatur','DigitalDisplay','Zahl · Temperatur in °C.',{unit:'°C',precision:1}],
- ['messages','Daten','Meldungstabelle','Table','Array · Text, Zeitpunkt und optionale SPS-Farbwerte.',{columns:'sZeitstempel,sMeldTxt',rowTextColor:'nColor',colorColumn:'sMeldTxt'}],
- ['drawer','Navigation','Klapppanel','Drawer','Unterseite öffnen, einklappen oder per Wischgeste schließen.',{}]
+ ['speed','Messinstrumente','Tachometer','Gauge','Zahl · Zeiger, Farbzonen und Sollwert.',{arc:270,zones:[{from:75,color:'#e1a62a'},{from:90,color:'#be3d3d'}]}],
+ ['half','Messinstrumente','Halbkreis','Gauge','Zahl · Halbrunde Skala mit Farbzonen und Sollwert.',{arc:180,zones:[{from:75,color:'#e1a62a'},{from:90,color:'#be3d3d'}]}],
+ ['bar','Messinstrumente','Balkenanzeige','BarGauge','Zahl · Horizontale Skala mit Farbzonen und Sollwert.',{zones:[{from:75,color:'#e1a62a'},{from:90,color:'#be3d3d'}]}],
+ ['level','Messinstrumente','Füllstand','Level','Zahl · Vertikale Skala mit Farbzonen und Sollwert.',{zones:[{from:75,color:'#e1a62a'},{from:90,color:'#be3d3d'}]}],
+ ['temperature','Gebäude','Thermostat','Thermostat','Temperatur mit optionalem Sollwert und Rückmeldungen für Fehler, Boost und Antrieb.',{unit:'°C',precision:1}],
+ ['blind','Gebäude','Jalousie','Blind','Optionale Position, Fahrt und Fehler. Separate BOOL-Impulse für Auf, Ab und Stopp.',{}],
+ ['messages','Daten','Meldungstabelle','Table','Array · Text, Zeitpunkt und optionale SPS-Farbwerte.',{columns:'sZeitstempel,sMeldTxt',rowBackground:'nColor',colorColumn:'sMeldTxt'}],
+ ['log','Daten','Logtabelle','Table','Array · Meldungstext mit Text- und Hintergrundfarbe aus der SPS.',{columns:'sText',rowTextColor:'dwTextColor',rowBackground:'dwBackgroundColor',colorColumn:'sText'}],
+ ['trend','Daten','Trend','Trend','Numerischer Live-Wert mit Zeitfenster und Messlücken.',{durationSeconds:60}],
+ ['drawer','Navigation','Klapppanel','Drawer','Unterseite öffnen, einklappen oder per Wischgeste schließen.',{}],
+ ['tabs','Navigation','Register','TabControl','Mehrere Unterseiten mit eigenen Schnittstellen in einem Element anzeigen.',{}],
+ ['page-menu','Navigation','Seitenmenü','PageMenu','Beschriftete Schaltflächen öffnen andere Seiten der HMI.',{}]
 ].map(([id,category,name,kind,help,config])=>({id,category,name,kind,help,config,version:'1.0.0'}))
 
-const numericFields=new Set(['min','max','precision','arc','warnAt','alarmAt'])
-const textFields=new Set(['unit','design','columns','rowTextColor','rowBackground','colorColumn'])
+const numericFields=new Set(['min','max','precision','arc','warnAt','alarmAt','targetSetpoint','durationSeconds','setpointMin','setpointMax','setpointStep'])
+const textFields=new Set(['unit','design','columns','rowTextColor','rowBackground','colorColumn','statusLabels','handlePosition'])
+const hexColor=value=>typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value)
+export const MAX_ZONES=12
 export function readWidget(raw){
  if(!raw||raw.schema!==1||!widgets.some(widget=>widget.kind===raw.kind)||
     typeof raw.name!=='string'||!raw.name.trim()||raw.name.length>80||
@@ -28,7 +36,10 @@ export function readWidget(raw){
  for(const [key,value] of Object.entries(raw.config||{})){
   const validNumber=numericFields.has(key)&&Number.isFinite(value)
   const validText=textFields.has(key)&&typeof value==='string'&&value.length<=160
-  if(!(validNumber||validText))throw Error('Unbekannte oder ungültige Eigenschaft · '+key)
+  const validColor=key==='zoneColor'&&hexColor(value)
+  const validZones=key==='zones'&&Array.isArray(value)&&value.length<=MAX_ZONES&&
+   value.every(zone=>zone&&Number.isFinite(zone.from)&&hexColor(zone.color))&&new Set(value.map(zone=>zone.from)).size===value.length
+  if(!(validNumber||validText||validColor||validZones))throw Error('Unbekannte oder ungültige Eigenschaft · '+key)
   config[key]=value
  }
  if(config.min!=null&&config.max!=null&&config.max<=config.min)throw Error('Maximum muss größer als Minimum sein.')
@@ -38,16 +49,47 @@ export function readWidget(raw){
 
 export function measurement(value,item){
  const lo=Number.isFinite(item.min)?item.min:0
- const hi=Number.isFinite(item.max)&&item.max>lo?item.max:lo+100
- const precision=Math.max(0,Math.min(6,item.precision??1))
+ const maximum=Number.isFinite(item.max)?item.max:100
+ const hi=maximum>lo?maximum:lo+100
+ const precision=Number.isFinite(item.precision)?Math.floor(Math.max(0,Math.min(6,item.precision))):1
  const available=Number.isFinite(value)
- const ratio=available?Math.max(0,Math.min(1,(value-lo)/(hi-lo))):0
+ const ratio=available?fractionOfScale(value,lo,hi):0
  const label=(available?value.toFixed(precision):'—')+(item.unit?' '+item.unit:'')
- return {lo,hi,available,ratio,label}
+ const range=available?(value<lo?'below':value>hi?'above':'within'):'missing'
+ return {lo,hi,available,ratio,label,range}
+}
+function fractionOfScale(value,lo,hi){
+ if(value<=lo)return 0
+ if(value>=hi)return 1
+ const width=hi-lo
+ return Number.isFinite(width)?(value-lo)/width:(value/2-lo/2)/(hi/2-lo/2)
+}
+
+export function configuredZones(item){
+ if(Array.isArray(item.zones))return item.zones
+ return [[item.warnAt,'#e1a62a'],[item.alarmAt,'#be3d3d']]
+  .filter(([from])=>Number.isFinite(from)).map(([from,color])=>({from,color}))
+}
+
+export function instrumentScale(item,value,target,theme){
+ const current=measurement(value,item)
+ const {lo,hi}=current
+ const fraction=v=>fractionOfScale(v,lo,hi)
+ const colors=new Map([[lo,hexColor(item.zoneColor)?item.zoneColor:theme==='Retro'?'#3d7158':'#23836b']])
+ const configured=configuredZones(item).slice(0,MAX_ZONES)
+  .filter(zone=>zone&&Number.isFinite(zone.from)&&zone.from<hi&&hexColor(zone.color))
+  .sort((a,b)=>a.from-b.from)
+ for(const zone of configured){
+  colors.set(Math.max(lo,zone.from),zone.color)
+ }
+ const stops=[...colors].sort(([start],[next])=>start-next)
+ const zones=stops.map(([start,color],index)=>({from:fraction(start),to:fraction(stops[index+1]?.[0]??hi),color}))
+ return {current,target:measurement(target,item),zones}
 }
 
 export function drawGauge(canvas,item,value,target,theme){
- const {lo,hi,available,ratio}=measurement(value,item)
+ const scale=instrumentScale(item,value,target,theme)
+ const {lo,hi,available,ratio}=scale.current
  const ctx=canvas.getContext('2d')
  const angle=item.arc===180?Math.PI:Math.PI*1.5
  const start=-Math.PI/2-angle/2
@@ -58,13 +100,7 @@ export function drawGauge(canvas,item,value,target,theme){
   ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=width
   ctx.arc(x,y,r,start+from*angle,start+to*angle);ctx.stroke()
  }
- const fraction=v=>Math.max(0,Math.min(1,(v-lo)/(hi-lo)))
- const warning=Number.isFinite(item.warnAt)?fraction(item.warnAt):1
- const alarm=Number.isFinite(item.alarmAt)?Math.max(warning===1?0:warning,fraction(item.alarmAt)):1
- const normal=Math.min(warning,alarm)
- paint(0,normal,theme==='Retro'?'#3d7158':'#23836b')
- paint(normal,alarm,'#e1a62a')
- paint(alarm,1,'#be3d3d')
+ for(const zone of scale.zones)paint(zone.from,zone.to,zone.color)
  ctx.strokeStyle='#34495c';ctx.fillStyle='#24384a';ctx.font='14px sans-serif'
  ctx.textAlign='center';ctx.textBaseline='middle'
  for(let i=0;i<=10;i++){
@@ -72,9 +108,16 @@ export function drawGauge(canvas,item,value,target,theme){
   const c=Math.cos(a),s=Math.sin(a)
   ctx.beginPath();ctx.lineWidth=i%5?1:2
   ctx.moveTo(x+c*(r-10),y+s*(r-10));ctx.lineTo(x+c*(r-19),y+s*(r-19));ctx.stroke()
-  if(i%5===0)ctx.fillText(String(Number((lo+(hi-lo)*i/10).toFixed(2))),x+c*(r-34),y+s*(r-34))
+  if(i%5===0){
+   const fraction=i/10
+   const label=Number((lo*(1-fraction)+hi*fraction).toFixed(2))
+   ctx.fillText(String(label),x+c*(r-34),y+s*(r-34))
+  }
  }
- if(Number.isFinite(target))paint(fraction(target)-.008,fraction(target)+.008,'#2958b3',20)
+ if(scale.target.available){
+  const n=scale.target.ratio
+  paint(Math.max(0,n-.008),Math.min(1,n+.008),'#2958b3',23)
+ }
  if(available){
   const needle=start+angle*ratio
   ctx.lineWidth=4;ctx.strokeStyle=theme==='Retro'?'#a44731':'#1f3a55'

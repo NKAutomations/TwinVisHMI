@@ -2,11 +2,51 @@
 
 ## Hier fortsetzen
 
-**Nächste Aufgabe 1A · Meldungsfarben mit Testdaten belegen.** Lies [PLAN §1](PLAN.md) und [TESTING](TESTING.md). Verwende den simulierten Transport aus test_actuator.py als Ausgangspunkt für einen kleinen Browser-Test. Lege zwei Meldungszeilen mit unterschiedlichen Farbwerten und eine Zeile ohne Farbwert an. Prüfe in der gerenderten Tabelle die tatsächlich eingefärbte Zelle und die unveränderten Nachbarzellen. Nutze die Originalvorlage lokal als Referenz für Vordergrund oder Hintergrund. Prüfe insbesondere, ob die Voreinstellung rowTextColor für nColor zur Vorlage passt. Fehler gezielt korrigieren, Auswahl und Live-Wechsel wiederholen. Danach 1B, 1C und 1D.
+**Nächste Aufgabe 4F · Werkzeugpakete.** Den bisherigen Import einzelner Vorlagen um zusammengesetzte Komponenten, typisierte Parameter und DUT-Abhängigkeiten erweitern. Validierung, Vorschau, Versionswechsel und Rückkehr zur vorherigen Version abnehmen. Geräteabnahmen zu 1 bis 3 sowie Leuchtrückmeldung und Tasterabbruch auf einem Touchgerät separat führen. Abnahmekriterien stehen in [PLAN](PLAN.md), [ROADMAP](ROADMAP.md) und [TESTING](TESTING.md).
 
-Suche in web/studio.js nach `plcColor`, `tableColorFields`, `table` und `refreshBindings`. Der aktuelle Code maskiert auf 24 Bit. Bytefolge und Alpha sind noch unbestätigt. Beim Scrollen auf eine Schleife aus Neuzeichnen, Wiederherstellen der Position und erneuter Abfrage achten.
+## Release 0.1.0
 
-## Stand beim Modellwechsel
+- VERSION steuert Paketnamen, Launcher-Dateiversion und Versionsausgabe. Die README enthält Schnellstart, ADS-Inbetriebnahme, LAN-Betrieb und Update-Anleitung. Änderungen und Grenzen stehen im Changelog.
+- Das portable Windows-Paket enthält eine leere Installation mit Runtime und Python. Der Starttest aus der Entpackung prüft unter anderem Editor, Werkzeugmodul und Netzwerkdialog. Die Anlage und alle Betriebsdaten bleiben lokal.
+
+## Gebäude, Trend und Designs
+
+- **4D** · Trend aus einem numerischen ADS-Wert mit 10 bis 3600 Sekunden Zeitfenster, begrenztem Puffer und sichtbaren Lücken. Er läuft pro Browsersitzung und zeichnet während der Anzeige auf. Keinen persistenten Historian voraussetzen.
+- **4D** · Jalousie mit optionaler Position, Fahrt- und Störmeldung sowie separaten BOOL-Befehlen für Auf, Ab und Stopp. Jeder belegte Befehl erzeugt einen 100-ms-Impuls. Der Thermostat bietet eine optionale numerische Sollwertvariable mit Grenzen, Schrittweite, Schreiben und Rücklesen. Das neue Projekt prüft die Werteänderung, die Ablehnung eines Werts außerhalb der Grenzen sowie Impuls und Rücknahme am isolierten ADS-Ziel.
+- **4D** · Seitenmenü mit frei beschrifteten Zielen. Klapppanel unterstützt Griff oben oder unten und den gespeicherten Anfangszustand.
+- **4E** · Projektstil lässt sich rückgängig machen und wiederholen. Die lokal gewählte Designfamilie bleibt vom Projektstil unabhängig. Unabhängige Werkzeugversionen und deren Aktualisierung gehören zu 4F.
+- **Prüfungen** · test_building.py und test_instruments.py bestanden nach den Änderungen. Letzterer prüft zusätzlich Seitenmenü, unteren Panelgriff, Anfangszustand und Classic-Instanz im globalen Retro-Design. Weitere Browserläufe prüften Tabellenfarben, Netzwerk, Aktoren, Projekte und den HTTPS-Viewer. Der vorhandene Desktop-Hintergrundprozess konnte wegen der automatischen Ausführungsprüfung nicht neu gestartet werden. Ein regulärer Neustart lädt Studio-Protokoll 3 und die erweiterten ADS-Regeln.
+
+## Windows-Start, Instrumente und Navigation
+
+- **EXE-Start** · Der alte lokale Python-Hintergrundprozess lieferte widgets.js mit HTTP 404. Neuer Server gestartet und Bedienbarkeit am echten lokalen Editor in Edge geprüft. Der Launcher erkennt künftig das Studio-Protokoll eines laufenden Servers und meldet veraltete Versionen. Das Testskript prüft beide Starteinstufungen auf Loopback.
+- **4C** · Tachometer, Halbkreis, Balken und Füllstand haben eine gemeinsame Skala mit editierbarer Grundfarbe, bis zu zwölf Farbzonen, Istwert und optionaler fester oder gebundener Sollwertanzeige. Speichern, Publikation, Wiederöffnen, Null, fehlende Werte und beide Skalenüberschreitungen in einem über den Editor angelegten Projekt geprüft. Der bisherige importierte Meter360-Typ behält seine Darstellung.
+- **4D** · Logtabelle als Vorlage mit getrennten SPS-Feldern für Text und Hintergrund. Register lassen sich im Editor anlegen, benennen, entfernen und einzeln verdrahten. Wechsel zwischen zwei Unterseiten in der veröffentlichten Runtime geprüft. Verbleibende Werkzeuge stehen oben unter der nächsten Aufgabe.
+- **Regression** · test_instruments.py, test_table_colors.py, test_network.py, test_actuator.py, test_projects.py und der HTTPS-Browsertest aus test_viewer.py bestanden. Die abschließende Instrumentenprüfung umfasst zusätzlich exakt Minimum, Null und Maximum. Der Browser-Test mit der lokal gestarteten EXE öffnete die Werkzeugbibliothek ohne JavaScript-Fehler.
+
+## Netzwerk und Werkzeugbibliothek
+
+- **3A** · Unter Runtime → Netzwerk pro Projekt IP, Subnetz, Port und HTTP/HTTPS speichern und die veröffentlichte Runtime starten oder stoppen. Die aktuelle URL, Revision, Zugangsmethode und ADS-Rechte erscheinen im Editor. Den gestarteten Stand behält die Runtime auch bei erneuter Veröffentlichung bis zum Neustart. Tablet.cmd behält seinen bisherigen HTTPS-Lesepfad.
+- **3B** · Der Editorstart leitet die ADS-Lesepfade aus der veröffentlichten HMI ab und verwendet die aktuelle SPS-Verbindung oder ein lokal gespeichertes Ziel. Getestet sind Tabellenfelder einschließlich Farbspalte und gültigem Zeilenbereich, verschachtelte Parameter, dynamische Indizes und zwei Clients. Weitere Sonderausdrücke und importierte Seiten mit dynamisch erzeugten Widgets einzeln abnehmen. Der Altstart über Tablet.cmd nutzt weiter die explizite Leseliste.
+- **3C** · Eigene HTTPS-Konten mit Anzeigen/Bedienen, Kennwortwechsel und Deaktivierung. Lokaler PBKDF2-HMAC-SHA256-Speicher. Passwortwechsel, Rollenfreigabe und Deaktivierung sind während der Laufzeit geprüft. Netzwerk, Host und bei ADS-Anfragen Origin werden serverseitig geprüft.
+- **3D** · „Bedienen erlauben“ aktiviert freigegebene Aktionen der gestarteten Veröffentlichung am ausgewählten ADS-Ziel. Lokale Einzelfreigaben werden nicht übernommen. Browser und Gateway-Tests decken lesende Rolle, schreibende Rolle, Rücklesen, gesperrte Pfade, Indexgrenzen und Rücknahme eines Tasters ohne Loslass-Anfrage ab. Ausstehend sind ein zweites physisches LAN-Gerät, der vollständige Vergleich aller importierten Aktionen und der automatische Wiederanlauf nach Verlust der ADS-Verbindung.
+- **4A** · Werkzeugkacheln mit Vorschau, Suche nach Name und Kategorie sowie passende Vorschläge beim Ablegen einer Variablen. Ein eindimensionales Struktur-Array erzeugt eine Tabelle mit dem erkannten Indexbereich und skalaren Spalten. Tachometer und Array-Ziehen im Editor geprüft. Die gemeinsame Anzeige von Pflichtbindung und optionalen Rückmeldungen ist noch offen.
+- **4B** · Statusfeld für BOOL und ENUM mit editierbaren Statustexten. Ausgewählte ENUM-Namen können als Teil des Elements in die Veröffentlichung übernommen werden. Schalter zeigen ausstehende Schreibbestätigung zusätzlich zur tatsächlichen Rückmeldung. Für fehlende Werte erscheint ein eigener Zustand.
+
+**Prüfungen dieses LAN-Ausbaus** · Browser mit temporären Projekten, simulierter ADS-Transport, isoliertes Ziel am lokalen TwinCAT-Router und Paketsmoke-Test aus einer frischen Entpackung. Die bisherigen HTTPS-Tablet-Tests liefen im Browser in Hoch- und Querformat. Haus-SPS und Windows-Firewall wurden bei diesem Ausbau nicht verändert.
+
+## Fortschritt seit der Übergabe
+
+- **1A und 1B** · Meldungshintergrund aus nColor, Historienhintergrund aus dwFarbe, Logtext und -hintergrund aus dwTextColor und dwBackgroundColor. Produktionsnaher Browser-Test unterscheidet Null, ausstehende und fehlende Werte und prüft Schwarz, Rot, Gelb, Cyan und Grün. Tabellen melden nur sichtbare Zeilen und die Nachbarzeilen als Lesepfade an. Auswahl, Scrollposition und Wiederkehr nach Leseabbruch sind geprüft. Die lokale Referenz verwendet sowohl 00RRGGBB als auch FFRRGGBB für deckende Farben. Zwischenwerte des oberen Bytes sind noch zu prüfen. LAN-Freigaben folgen in 3B.
+- **1C** · Werkzeug Thermostat aus „Gebäude“ mit Istwert und drei frei bindbaren BOOL-Rückmeldungen. Der importierte Heizkreis und die direkt gebundene Temperatur teilen die Darstellung. Browser-Test für Null, fehlende Temperatur und Statuswechsel am synthetischen Ziel. Live-Vergleich EG und OG ausstehend. Die optionale Sollwertbedienung bleibt Teil von 4D.
+- **1D** · Gemeinsame Schriftstufen für zusätzliche Beschriftungen, Messwerte und Überschriften in der Haus-Runtime. Die eigenen Messwert-Werkzeuge verwenden weiterhin ihre editierbare Schriftgröße. Kontrast und Typografie über alle Designs und bestehenden Seiten noch abnehmen.
+- **2A** · Auf schmalen Bildschirmen sitzt der Schnellzugriff unten. Der Tasterbereich ersetzt die Aktoransicht. Die ausgewählte Aktoransicht kehrt beim Schließen zurück. Im Browser bei 390 × 844 mit Zeigerbewegung am Griff geprüft. Reales Tablet, Touch und unabhängige Grundriss-Sichtbarkeit noch prüfen.
+- **2B** · Drawer wird bei veröffentlichten Schaltregeln wie ein Frame traversiert. Browser-Test klappt per Tastatur zu und auf, schreibt aus dem Panel und liest die Rückmeldung am simulierten Ziel. Navigation und Wischgesten auf Geräten prüfen.
+- **2C** · Beschnitt bei „Ausfüllen“ ist in der Vorschau sichtbar. Die Warnung wurde in Vorschau und veröffentlichter Runtime geprüft. Bei 1280 × 800 liegt der Canvas randlos am Viewport. Gerätevergleich und Sonderformate stehen aus.
+
+**Tests dieses Entwicklungsstands** · Node-Syntax, test_table_colors.py, test_projects.py, test_actuator.py, test_viewer.py, test_write.py, test_notifications.py und test_merge.py bestanden im Entwicklungsdurchlauf. Die neuen Tests verwenden synthetische Antworten oder das vorhandene simulierte ADS-Ziel.
+
+## Historischer Stand beim Modellwechsel
 
 - Lokaler Branch codex/twinvis-studio. Basis beafaec mit vollständigem PLAN. Lokaler Zwischenstand **4889641** sichert sechs bereits bearbeitete Produktdateien inklusive web/widgets.js. Die Übergabedokumentation folgt separat. Kein Push in diesem Übergabeschritt. Auf demselben lokalen Branch weiterarbeiten.
 - Nutzerwunsch für diese Übergabe war die Entwicklung zu pausieren. Erst beim nächsten Entwicklungsauftrag weiter implementieren. Reihenfolge gemäß [ROADMAP](ROADMAP.md) von 1 bis 5, anschließend A1–A4 abschließen. Zugehörige Regressionstests jeweils sofort mitführen.

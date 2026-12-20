@@ -5,3 +5,4 @@ __pycache__/
 *.log
 TwinVis-Studio-Windows-x64.zip
 TwinVis Studio.exe
+/dist/

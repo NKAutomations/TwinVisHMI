@@ -1,8 +1,30 @@
 # TwinVis Studio
 
-## Einstieg
+TwinVis Studio ist ein Windows-Editor für TwinCAT-HMIs. Die fertige Visualisierung läuft im Browser, im Vollbild oder im lokalen Netz.
+
+[Windows-Paket unter GitHub Releases](https://github.com/NKAutomations/TwinVisHMI/releases/latest) · [Changelog](CHANGELOG.md)
+
+## Schnellstart ohne SPS
+
+1. Das Windows-x64-ZIP aus dem [Release](https://github.com/NKAutomations/TwinVisHMI/releases/latest) vollständig in einen beschreibbaren Ordner entpacken. **TwinVis Studio.exe** daraus starten. Das ZIP enthält die benötigte Python-Laufzeit.
+2. Unter **Projekte** ein neues Projekt anlegen. Unter **Werkzeuge** ein Element einfügen, etwa **Text**. Position und Beschriftung in den Eigenschaften bearbeiten und mit Strg+S speichern.
+3. **Vorschau** öffnet den Entwurf in einem eigenen Tab. Unter **Runtime → Veröffentlichen** eine Startseite festlegen. **Im Browser öffnen** oder **Im Vollbild starten** zeigt anschließend die veröffentlichte HMI.
+4. Für ein vollständigeres Beispiel aus dem entpackten Ordner `.runtime\python.exe actuator_example.py` ausführen und die angezeigte Editor-Adresse öffnen. Das Beispiel enthält eine Aktortabelle und eine Detailseite.
+
+## Erste Verbindung zu TwinCAT
+
+1. Auf dem Studio-PC muss der TwinCAT-ADS-Router verfügbar sein. Unter **ADS-Verbindung** eine installierte Route wählen oder anlegen und den ADS-Port der Ziel-Runtime eintragen.
+2. Zuerst lesend verbinden. Unter **Variablen** die gewünschte Struktur oder das Array öffnen. Eine Variable auf die Seite ziehen oder sie über **Datenbindung → Variable** einem Element zuweisen.
+3. Mit der Vorschau prüfen, ob Istwerte und Rückmeldungen stimmen. Erst danach **Schreiben für dieses Projekt aktivieren** und mit **Lesen & Schreiben verbinden**, wenn die HMI freigegebene Aktionen ausführen soll.
+4. Für die Bedienung im Browser veröffentlichen. Für ein Tablet oder einen anderen PC zusätzlich die [Webvisu im LAN](#webvisu-im-lan) einrichten.
+
+## Start aus dem Quellcode und Updates
+
+Für einen Quellcode-Checkout richtet **Setup.ps1** die Laufzeit ein und baut die EXE. Beim Update das lokale `data/` sichern, den bisherigen Studio-Prozess beenden und die neue Version in einen eigenen Ordner entpacken. Projekte bei Bedarf aus der lokalen Sicherung übernehmen.
 
 **TwinVis Studio.exe** öffnet den Editor unter [127.0.0.1:8765](http://127.0.0.1:8765/). Die EXE bleibt neben `web`, `.runtime` und `data` im TwinVis-Ordner. Für einen Desktop-Start lässt sich eine Verknüpfung zur EXE anlegen. **Setup.ps1** richtet die Laufzeit ein und baut die EXE. Mit **Build-Launcher.ps1** lässt sich nur die EXE neu bauen. Beim ersten Start läuft die Simulation.
+
+Die EXE prüft die Version eines bereits laufenden Studio-Servers. Bei einer Meldung über einen älteren Hintergrundprozess den bisherigen Studio-Prozess beenden und die EXE erneut starten.
 
 **Vorschau** öffnet einen getrennten Tab mit dem aktuellen Entwurf. Die Hauptnavigation unten führt zu den importierten Bedienseiten. Die Auswahl im Kopf enthält zusätzlich alle Einzelkomponenten. Änderungen am Projekt haben keine Wirkung auf die TwinCAT-Quelldateien.
 
@@ -19,9 +41,12 @@ Links unter **Runtime** die Startseite auswählen und **Veröffentlichen** wähl
 
 ### Webvisu im LAN
 
-1. Auf dem Windows-PC **Tablet.cmd** doppelklicken. TwinVis erkennt die LAN-IPv4 und zeigt die HTTPS-Adresse mit Benutzer `tablet` und einem Kennwort für diesen Start an. Das Fenster muss geöffnet bleiben. Beim ersten Start erzeugt TwinVis mit OpenSSL ein eigenes Zertifikat. Falls ein Gerät das Zertifikat nicht kennt, kann das öffentliche Zertifikat `data/<IPv4>.crt` auf diesem Gerät als vertrauenswürdig eingerichtet werden.
-2. Auf dem Handy, Tablet oder einem anderen PC die angezeigte Adresse im Browser öffnen und sich mit den angezeigten Zugangsdaten anmelden. Der Viewer zeigt die veröffentlichte HMI. Der Editor bleibt an die lokale Adresse `127.0.0.1:8765` gebunden.
-3. Für ein eigenes Projekt `Tablet.cmd --project PROJEKT-ID` verwenden. Bei mehreren Netzwerkkarten lässt sich die Adresse mit `--ip LAN-IP` angeben. TwinVis nutzt ein vorhandenes ADS-Leseprofil aus `data/tablet.json` oder dem jeweiligen Projektordner unter `data/projects/`. Es enthält `net`, `port` und das Feld `read` mit den freigegebenen Symbolpfaden. `--offline` startet die Anzeige ohne ADS. Die Bedienung mit ADS-Schreiben steht in der lokalen Runtime zur Verfügung.
+1. Veröffentliche das Projekt und öffne links **Runtime → Netzwerk**. Wähle die IP-Adresse des Studio-PCs, das erlaubte Netz in CIDR-Schreibweise und einen Port. Für SPS-Werte zuerst unter **ADS-Verbindung** mit dem passenden Ziel verbinden und **SPS-Werte anzeigen** wählen.
+2. Wähle **HTTP** für den direkten Aufruf ohne Anmeldung. Bei **HTTPS** stehen der Zugriff ohne Anmeldung, ein Kennwort pro Start und eigene Konten zur Wahl. Eigene Konten lassen sich anlegen, ändern und deaktivieren. Kennwörter für eigene Konten werden lokal mit PBKDF2-HMAC-SHA256 und individuellem Salt gespeichert. [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
+3. Aktiviere **Bedienen erlauben**, wenn die veröffentlichten Schaltaktionen im LAN verfügbar sein sollen. Ohne Anmeldung gilt diese Wahl für alle erreichbaren Geräte im gewählten Netz. Mit eigenen Konten dürfen nur Benutzer mit der Rolle **Bedienen** schreiben. Der Server prüft jede Aktion gegen die laufende Veröffentlichung.
+4. Wähle **LAN-Runtime starten**, kopiere die angezeigte Adresse und öffne sie auf dem Tablet oder PC. Der Studio-Prozess stellt die Runtime bereit. Für eine andere Veröffentlichung oder geänderte Netzwerkeinstellungen stoppe und starte die LAN-Runtime erneut. Bei HTTPS kann das öffentliche Zertifikat `data/<IPv4>.crt` auf dem Gerät als vertrauenswürdig eingerichtet werden.
+
+**Tablet.cmd** bleibt als separater HTTPS-Start für den bisherigen Lesebetrieb verfügbar. `--project PROJEKT-ID` wählt ein eigenes Projekt, `--ip LAN-IP` die Netzwerkkarte und `--offline` die Anzeige ohne SPS. Das bisherige lokale `tablet.json` enthält `net`, `port` und die expliziten Lesepfade unter `read`. Der Editor bleibt an `127.0.0.1:8765` gebunden.
 
 Falls der Port nur auf dem Windows-PC erreichbar ist, kann eine Administratorin oder ein Administrator im vertrauenswürdigen Heimnetz den Zugriff für das private Windows-Profil auf TCP 8766 und das lokale Subnetz eingrenzen. Der Befehl wird im TwinVis-Ordner ausgeführt. [Microsoft Learn – New-NetFirewallRule](https://learn.microsoft.com/powershell/module/netsecurity/new-netfirewallrule)
 
@@ -49,6 +74,21 @@ Die linke Leiste öffnet **Projekte**, **Seiten**, **Werkzeuge**, **Ebenen**, **
 
 Bei einer Mehrfachauswahl stehen Ausrichtung und gleiche Abmessungen zur Verfügung. Eigenschaften lassen sich gruppenweise aufklappen und durchsuchen. Über **…** neben einer Bindung öffnet sich die Variablenauswahl. Parameter von Frames und Tabellenindizes sind getrennt konfigurierbar. Die Ebenenliste erreicht auch verdeckte Elemente. Der Schnellzugriff der beiden Grundrisse kann in den Seiteneigenschaften ausgeschaltet werden.
 
+### Messinstrumente
+
+Unter **Werkzeuge → Messinstrumente** findest du Tachometer, Halbkreis, Balkenanzeige und Füllstand. Binde den Istwert unter **Datenbindung → Variable**. Unter **Messwert** legst du Einheit, Nachkommastellen und Skala fest. Die Grundfarbe gilt ab dem Skalenminimum. Jede Farbzone setzt ab ihrem Grenzwert eine neue Farbe für den restlichen Bereich bis zur nächsten Grenze. Die **Sollwertvariable** hat Vorrang vor einem **festen Sollwert**. Beide sind optional. Werte außerhalb der Skala bleiben im Klartext sichtbar, während die Markierung am jeweiligen Skalenende bleibt.
+
+### Logtabelle und Register
+
+Die **Logtabelle** unter **Daten** erwartet standardmäßig ein Array mit `sText`, `dwTextColor` und `dwBackgroundColor`. Die Spalten und Farbvariablen lassen sich in den Eigenschaften ändern. Unter **Navigation → Register** kannst du Unterseiten mit eigenen Titeln und Schnittstellen zusammenfassen. Über **Register hinzufügen** legst du jede Unterseite und ihre Bindungen einzeln fest.
+
+### Gebäude und Trend
+
+- **Thermostat** zeigt Isttemperatur und optionale Rückmeldungen. Eine gebundene numerische Sollwertvariable lässt sich innerhalb der eingestellten Grenzen ändern. Plus und Minus ändern den Eingabewert in der gewählten Schrittweite. **Setzen** schreibt ihn und zeigt die Bestätigung an.
+- **Jalousie** zeigt die gebundene Position in Prozent und optionale Meldungen für Fahrt und Störung. Auf, Ab und Stopp können einzeln auf BOOL-Variablen gelegt werden. Jede konfigurierte Taste sendet beim Klick einen Impuls von 100 ms mit Rücknahme. Die Steuerlogik bleibt in der SPS.
+- **Trend** zeichnet einen aktuellen numerischen Wert aus der SPS über ein Zeitfenster von 10 bis 3600 Sekunden auf. Fehlende Werte erscheinen als Lücken. Der Verlauf gehört zur aktuellen Browsersitzung.
+- **Seitenmenü** verbindet beschriftete Schaltflächen mit HMI-Seiten. Beim **Klapppanel** kannst du die Griffposition und den Anfangszustand wählen.
+
 ## ADS und Rechte
 
 Unter **ADS** die installierte Route und den SPS-Port auswählen oder eine Route hinzufügen. **Routen aktualisieren** liest die lokal installierten Routen erneut. Für Änderungen an SPS-Werten **Schreiben für dieses Projekt aktivieren** wählen und mit **Lesen & Schreiben verbinden**. Die Vorschau übernimmt die Verbindung. Einzelheiten zur Freigabe und Rückleseprüfung stehen in [ADS-Freigaben.md](ADS-Freigaben.md).
@@ -58,6 +98,12 @@ Unter **ADS** die installierte Route und den SPS-Port auswählen oder eine Route
 **Setup.ps1** richtet die Python-Laufzeit ein. Ohne PLC-Import beginnt TwinVis mit einer leeren Startseite. Für einen Import **Setup.ps1 -SourcePath <PLC-Projektordner>** verwenden. Der Import liest die Quelldateien und hält seine Ergebnisse unter **data/**. Alternativ kann ein Importpfad in **data/import-source.txt** gespeichert werden.
 
 Der Ordner **data/** enthält Projekte, Bilder, Entwürfe, Betriebseinstellungen, ADS-Profile und Prüfprotokolle. Diese Daten gehören zum jeweiligen Arbeitsplatz und sind vom Repository ausgeschlossen. Das mit **package_studio.py** gebaute Windows-Paket enthält Programmdateien, die EXE und die Laufzeit. Projekte und Einstellungen lassen sich separat über den Datenordner sichern.
+
+## Versionierung
+
+Die Datei [VERSION](VERSION) ist die Quelle für Produktversion, Windows-Dateiversion und Paketname. Git-Tags verwenden das Format `vMAJOR.MINOR.PATCH`. Solange TwinVis Studio bei `0.x` steht, sind Änderungen an Formaten und Schnittstellen möglich. Änderungen und Migrationshinweise stehen im [CHANGELOG](CHANGELOG.md).
+
+Zum lokalen Paketbau zuerst `Build-Launcher.ps1` ausführen und dann `.runtime\python.exe package_studio.py`. Das versionsgebundene ZIP landet in `dist/`. Der Build prüft es aus einer frischen Entpackung.
 
 ## Prüfung und Grenzen
 

@@ -21,9 +21,13 @@ foreach ($test in 'test_projects.py','test_actuator.py','test_notifications.py',
 | Änderung | Passender Einstieg |
 |---|---|
 | Editor, Veröffentlichung, Frame | test_projects.py startet test_projects.cjs und test_interfaces.cjs mit temporären Kopien aus data/. Prüft unter anderem leeres Projekt, Routenwahl, Vollbild, DUTs und Vorschau. |
+| Meldungen, Logs und Thermostat | test_table_colors.py erzeugt ein veröffentlichtes Projekt mit synthetischen Browser-Antworten. Prüft echte Zellfarben, Scrollposition, Auswahl, Leseabbruch, Temperaturzustände und Beschnittwarnung. |
+| Messinstrumente und Start | test_instruments.py prüft das Initialisieren der EXE-Startlogik per HTTP und legt im Browser ein leeres Projekt an. Umfasst Einfügen, Speichern und Veröffentlichen aller vier Messinstrumente, Sollwert, Farbzonen sowie fehlende und außerhalb liegende Istwerte. |
+| Gebäude und Trend | test_building.py erstellt Thermostat, Jalousie und Trend in einem neuen HMI-Projekt. Prüft Sollwertgrenzen, Schreiben und Rücklesen, Auf, Ab und Stopp mit Rücknahme am isolierten ADS-Ziel sowie Messlücken. |
 | Schalten, Status, Online-Typen | test_actuator.py mit test_actuator.cjs nutzt simuliertes ADS. test_write.py prüft Speichertransport, Umschalten, Impuls, Rücknahme, Ablehnung, Token und Timeout. |
 | Live-Daten, Speichern | test_notifications.py für künstliche Ereignisse, test_merge.py für konkurrierende Änderungen. Langzeitbetrieb separat prüfen. |
 | Viewer | test_viewer.py prüft bisheriges HTTPS auf Loopback, Zugriff und gefilterte Daten. Benötigt lokale Basis und Zertifikat oder OpenSSL. Mit TWINVIS_BROWSER_TEST=1 zusätzlich test_tablet.cjs. |
+| Netzwerk im Editor | test_network.py prüft im Browser Veröffentlichung, HTTP, HTTPS, Start und Stopp, zwei Clients, Lesepfade, Schreibfreigabe und Kontoänderungen mit Testdaten. test_actuator.py deckt zusätzlich echte Gateway-Logik mit simuliertem ADS ab, einschließlich Rücklesen und Taster-Timeout. |
 
 Für den gesonderten Routertest werden der lokale TwinCAT-Router, die ADS-.NET-Bibliothek, der C#-Compiler und lokale Daten benötigt. test_router.py startet TestTarget.cs auf einem dynamischen Port. Ausschließlich dieses Speicherziel verwenden. Mit der Umgebungsvariable laufen auch test_designer.cjs und test_write_project.cjs.
 

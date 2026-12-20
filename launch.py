@@ -2,13 +2,14 @@
 import argparse
 from contextlib import closing
 import http.client
+import json
 import sys
 import webbrowser
 from urllib.parse import urlencode
 
 import ads
 import projects
-from server import Studio,ThreadingHTTPServer,data
+from server import STUDIO_PROTOCOL,STUDIO_VERSION,Studio,ThreadingHTTPServer,data
 
 HOST,PORT='127.0.0.1',8765
 
@@ -21,6 +22,12 @@ def existing_studio():
             return False
         if response.status!=200 or b'TwinVis Studio' not in response.read(1200):
             raise RuntimeError(f'Port {PORT} ist bereits belegt.')
+        response.read()
+        connection.request('GET','/studio/health')
+        health=connection.getresponse()
+        identity=json.loads(health.read()) if health.status==200 else {}
+        if identity.get('protocol')!=STUDIO_PROTOCOL or identity.get('version')!=STUDIO_VERSION:
+            raise RuntimeError(f'Auf Port {PORT} läuft eine andere TwinVis-Studio-Version. Beende den bisherigen Studio-Prozess und starte die EXE erneut.')
         return True
 
 def open_studio(webvisu=False,project=projects.HOME):
@@ -41,13 +48,14 @@ def open_studio(webvisu=False,project=projects.HOME):
         webbrowser.open(url)
         return
     with http:
-        print('TwinVis Studio',url,'  Beenden mit Strg+C')
+        print('TwinVis Studio',STUDIO_VERSION,url,'  Beenden mit Strg+C')
         webbrowser.open(url)
         try:http.serve_forever()
         except KeyboardInterrupt:pass
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--version',action='version',version='TwinVis Studio '+STUDIO_VERSION)
     parser.add_argument('--webvisu',action='store_true',help='Veröffentlichte HMI im Browser öffnen')
     parser.add_argument('--project',default=projects.HOME,help='Projekt-ID aus der Editor-URL')
     parser.add_argument('--desktop',action='store_true',help=argparse.SUPPRESS)

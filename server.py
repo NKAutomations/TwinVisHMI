@@ -9,8 +9,17 @@ root=Path(__file__).resolve().parent
 data=root/'data'
 data.mkdir(exist_ok=True)
 lock=threading.Lock()
+STUDIO_PROTOCOL=3
+STUDIO_VERSION=(root/'VERSION').read_text(encoding='ascii').strip()
 projects.bootstrap(data)
 class Studio(BaseHTTPRequestHandler):
+    def network_services(self):
+        from lan import NetworkServices
+        with lock:
+            if not hasattr(self.server,'network_services'):
+                self.server.network_services=NetworkServices()
+            return self.server.network_services
+
     def log_message(self,format,*args):
         if sys.stderr is not None:
             super().log_message(format,*args)
@@ -22,8 +31,11 @@ class Studio(BaseHTTPRequestHandler):
         self.send_header('Cache-Control','no-store')
         self.send_header('X-Content-Type-Options','nosniff')
         self.send_header('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'")
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.end_headers()
+            self.wfile.write(body)
+        except ConnectionError:
+            self.close_connection=True
     def scope(self):
         params=parse_qs(urlsplit(self.path).query)
         project=params.get('project',[projects.HOME])[0]
@@ -32,12 +44,19 @@ class Studio(BaseHTTPRequestHandler):
         self.respond(status,json.dumps(body,ensure_ascii=False).encode())
     def do_GET(self):
         name=urlsplit(self.path).path
+        if self.__class__ is Studio and name=='/studio/health':
+            return self.json(200,{'protocol':STUDIO_PROTOCOL,'version':STUDIO_VERSION})
         if self.__class__ is Studio and name=='/projects':
             return self.json(200,projects.list_projects(data))
         if self.__class__ is Studio and name=='/routes':
             return self.json(200,routes.installed())
         try:folder=self.scope() if self.__class__ is Studio else data
         except (ValueError,FileNotFoundError):return self.json(404,{'error':'Projekt fehlt'})
+        if self.__class__ is Studio and name=='/runtime/network':
+            if self.client_address[0]!='127.0.0.1' or self.headers.get('Host')!=f'127.0.0.1:{self.server.server_port}':
+                return self.respond(403)
+            try:return self.json(200,self.network_services().status(folder))
+            except (ValueError,OSError) as error:return self.json(400,{'error':str(error)})
         if self.__class__ is Studio and name=='/operation':
             settings=folder/'operation-target.json'
             target=json.loads(settings.read_bytes()).get('target') if settings.is_file() else None
@@ -93,6 +112,10 @@ class Studio(BaseHTTPRequestHandler):
                 except (ads.AdsError,ValueError,TypeError,KeyError,OSError,struct.error,OverflowError) as e:
                     return self.respond(403 if isinstance(e,PermissionError) else 400,json.dumps({'error':str(e)}).encode())
             folder=self.scope()
+            if name=='/runtime/network':
+                if self.client_address[0]!='127.0.0.1':return self.respond(403)
+                project=parse_qs(urlsplit(self.path).query).get('project',[projects.HOME])[0]
+                return self.json(200,self.network_services().apply(data,folder,project,obj))
             if name=='/publish':
                 with lock:return self.json(200,projects.publish(folder,obj.get('revision'),obj.get('start')))
             if name=='/runtime/launch':
