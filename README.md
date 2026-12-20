@@ -44,7 +44,7 @@ Links unter **Runtime** die Startseite auswählen und **Veröffentlichen** wähl
 1. Veröffentliche das Projekt und öffne links **Runtime → Netzwerk**. Wähle die IP-Adresse des Studio-PCs, das erlaubte Netz in CIDR-Schreibweise und einen Port. Für SPS-Werte zuerst unter **ADS-Verbindung** mit dem passenden Ziel verbinden und **SPS-Werte anzeigen** wählen.
 2. Wähle **HTTP** für den direkten Aufruf ohne Anmeldung. Bei **HTTPS** stehen der Zugriff ohne Anmeldung, ein Kennwort pro Start und eigene Konten zur Wahl. Eigene Konten lassen sich anlegen, ändern und deaktivieren. Kennwörter für eigene Konten werden lokal mit PBKDF2-HMAC-SHA256 und individuellem Salt gespeichert. [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
 3. Aktiviere **Bedienen erlauben**, wenn die veröffentlichten Schaltaktionen im LAN verfügbar sein sollen. Ohne Anmeldung gilt diese Wahl für alle erreichbaren Geräte im gewählten Netz. Mit eigenen Konten dürfen nur Benutzer mit der Rolle **Bedienen** schreiben. Der Server prüft jede Aktion gegen die laufende Veröffentlichung.
-4. Wähle **LAN-Runtime starten**, kopiere die angezeigte Adresse und öffne sie auf dem Tablet oder PC. Der Studio-Prozess stellt die Runtime bereit. Für eine andere Veröffentlichung oder geänderte Netzwerkeinstellungen stoppe und starte die LAN-Runtime erneut. Bei HTTPS kann das öffentliche Zertifikat `data/<IPv4>.crt` auf dem Gerät als vertrauenswürdig eingerichtet werden.
+4. Wähle **LAN-Runtime starten**, kopiere die angezeigte Adresse und öffne sie auf dem Tablet oder PC. Der Studio-Prozess stellt die Runtime bereit. Für eine andere Veröffentlichung oder geänderte Netzwerkeinstellungen stoppe und starte die LAN-Runtime erneut. Zum erstmaligen Erzeugen des HTTPS-Zertifikats benötigt TwinVis OpenSSL, etwa aus Git für Windows. Das öffentliche Zertifikat `data/<IPv4>.crt` kann auf dem Gerät als vertrauenswürdig eingerichtet werden.
 
 **Tablet.cmd** bleibt als separater HTTPS-Start für den bisherigen Lesebetrieb verfügbar. `--project PROJEKT-ID` wählt ein eigenes Projekt, `--ip LAN-IP` die Netzwerkkarte und `--offline` die Anzeige ohne SPS. Das bisherige lokale `tablet.json` enthält `net`, `port` und die expliziten Lesepfade unter `read`. Der Editor bleibt an `127.0.0.1:8765` gebunden.
 
@@ -53,8 +53,10 @@ Falls der Port nur auf dem Windows-PC erreichbar ist, kann eine Administratorin 
 ```powershell
 New-NetFirewallRule -DisplayName 'TwinVis Webvisu (LAN)' -Direction Inbound -Action Allow `
   -Profile Private -Protocol TCP -LocalPort 8766 -RemoteAddress LocalSubnet4 `
-  -Program (Resolve-Path '.runtime/python.exe').Path
+  -Program (Resolve-Path '.runtime/pythonw.exe').Path
 ```
+
+Diese Regel gilt für die mit **TwinVis Studio.exe** gestartete LAN-Runtime. Für den separaten Start mit **Tablet.cmd** oder für **Start.cmd** verwende `.runtime/python.exe`. Bei einem anderen Runtime-Port ersetze 8766 durch den eingestellten Wert.
 
 ## Designer
 
