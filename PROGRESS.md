@@ -9,6 +9,11 @@
 - VERSION steuert Paketnamen, Launcher-Dateiversion und Versionsausgabe. Die README enthält Schnellstart, ADS-Inbetriebnahme, LAN-Betrieb und Update-Anleitung. Änderungen und Grenzen stehen im Changelog.
 - Das portable Windows-Paket enthält eine leere Installation mit Runtime und Python. Der Starttest aus der Entpackung prüft unter anderem Editor, Werkzeugmodul und Netzwerkdialog. Die Anlage und alle Betriebsdaten bleiben lokal.
 
+## Patch 0.1.1
+
+- Reproduziert mit 0.1.0. Das Neuzeichnen nach einem ADS-Update hat die Elemente zwischen Drücken und Loslassen ersetzt. Die Runtime wartet jetzt mit dem Neuzeichnen, bis der Browser die Eingabe abgeschlossen hat.
+- Beim Seitenwechsel bleibt das Ziel sofort sichtbar und bedienbar. Der Ladehinweis fängt keine Eingaben ab. Der Browser-Test prüft Maus, Touch, Zeilenauswahl, Schaltanforderung und zügige Navigation bei wartender ADS-Antwort.
+
 ## Gebäude, Trend und Designs
 
 - **4D** · Trend aus einem numerischen ADS-Wert mit 10 bis 3600 Sekunden Zeitfenster, begrenztem Puffer und sichtbaren Lücken. Er läuft pro Browsersitzung und zeichnet während der Anzeige auf. Keinen persistenten Historian voraussetzen.

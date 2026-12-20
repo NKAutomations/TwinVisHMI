@@ -217,19 +217,7 @@ function historyStep(from,to){
 $('undo').onclick=()=>historyStep(undos,redos)
 $('redo').onclick=()=>historyStep(redos,undos)
 let frameTrail=[]
-function holdPage(){
- if($('pendingPage'))return
- const previous=canvas.cloneNode(true)
- previous.id='pendingPage'
- previous.inert=true
- desk.parentElement.append(previous)
- const rect=canvas.getBoundingClientRect()
- Object.assign(previous.style,{position:'fixed',left:rect.left+'px',top:rect.top+'px'})
- const tables=canvas.querySelectorAll('.Table,.rooms,.quick')
- previous.querySelectorAll('.Table,.rooms,.quick').forEach((node,index)=>node.scrollTop=tables[index].scrollTop)
-}
 function finishPage(){
- $('pendingPage')?.remove()
  desk.classList.remove('loadingValues')
 }
 function openPage(p,trail=[]){
@@ -249,7 +237,6 @@ function openPage(p,trail=[]){
  }
  const switching=live&&preview&&page!==p&&!liveFailure
  if(switching){
-  holdPage()
   pollGeneration++
   schedulePoll(0)
  }
@@ -1996,6 +1983,54 @@ function emptyPageGuide(){
 }
 const scrollPositions=new Map()
 let renderedPage='',renderedFilter='',deferredDraw=false
+const runtimePointers=new Map()
+let redrawFrame=0
+function flushDeferredDraw(){
+ if(!deferredDraw||runtimePointers.size||redrawFrame)return
+ redrawFrame=requestAnimationFrame(()=>{
+  redrawFrame=0
+  if(deferredDraw)draw()
+ })
+}
+function releaseRuntimePointer(id){
+ const pointer=runtimePointers.get(id)
+ if(!pointer)return
+ clearTimeout(pointer.timer)
+ runtimePointers.delete(id)
+ flushDeferredDraw()
+}
+if(preview){
+ // Keep the native click target mounted until the browser has dispatched the click.
+ desk.addEventListener('pointerdown',event=>{
+  if(event.button!==0)return
+  clearTimeout(runtimePointers.get(event.pointerId)?.timer)
+  runtimePointers.set(event.pointerId,{ended:false})
+ },true)
+ window.addEventListener('pointerup',event=>{
+  const pointer=runtimePointers.get(event.pointerId)
+  if(!pointer)return
+  pointer.ended=true
+  const delay=event.pointerType==='touch'?350:0
+  pointer.timer=setTimeout(()=>releaseRuntimePointer(event.pointerId),delay)
+ },true)
+ window.addEventListener('click',event=>{
+  if(!event.detail)return
+  if(runtimePointers.get(event.pointerId)?.ended)releaseRuntimePointer(event.pointerId)
+  else if(event.pointerId==null){
+   for(const [id,pointer] of runtimePointers)if(pointer.ended)releaseRuntimePointer(id)
+  }
+ },true)
+ window.addEventListener('pointercancel',event=>releaseRuntimePointer(event.pointerId),true)
+ window.addEventListener('pointermove',event=>{
+  if(event.buttons===0&&!runtimePointers.get(event.pointerId)?.ended)releaseRuntimePointer(event.pointerId)
+ },true)
+ window.addEventListener('blur',()=>{
+  for(const id of runtimePointers.keys())releaseRuntimePointer(id)
+ })
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)for(const id of runtimePointers.keys())releaseRuntimePointer(id)
+ })
+}
 let navCollapsed=false
 let navGesture=null
 const runtimeFrame=()=>page.fit||'Einpassen'
@@ -2056,9 +2091,10 @@ function scrollAreas(){
  }
  return areas
 }
-desk.addEventListener('focusout',()=>{if(deferredDraw)requestAnimationFrame(draw)})
+desk.addEventListener('focusout',flushDeferredDraw)
 function draw(){
  if(dragging)return
+ if(runtimePointers.size&&page.name===renderedPage){deferredDraw=true;return}
  if(live&&page.name===renderedPage&&desk.querySelector('input:focus,select:focus')){deferredDraw=true;return}
  deferredDraw=false
  for(const [key,node] of scrollAreas())scrollPositions.set(key,[node.scrollLeft,node.scrollTop])

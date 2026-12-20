@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- Runtime-Klicks und Fingertipps bleiben auch dann erhalten, wenn in derselben Zeit neue ADS-Werte ankommen.
+- Beim Wechsel auf eine Seite mit verzögerten ADS-Werten bleibt die Navigation nutzbar. Ein kleiner Ladehinweis zeigt, dass Werte noch eintreffen.
+- Regressionstest für Maus, Touch, Auswahl, Seitenwechsel und einmalige SPS-Schaltanforderung.
+
 ## 0.1.0
 
 Erste Ausgabe von TwinVis Studio für Windows x64.

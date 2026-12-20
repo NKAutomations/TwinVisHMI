@@ -191,9 +191,7 @@ dialog textarea{display:block;width:100%;min-height:180px;padding:12px;border:1p
 .preview [data-target="FrameFktTaste"] [data-design]::before{width:3.3em;height:3.3em;box-shadow:inset 0 0 0 .25em #e2ebf1,inset 0 0 0 .34em #627c91,0 2px 6px #203b5033}
 .preview [data-target="FrameFktTaste"] [data-design] small{font-weight:600;margin-top:.4em}
 .quick .lightLabel{background:#ffe575;padding:0 .6em;border-radius:4px}
-#pendingPage{z-index:30;background:#f5f8fa;overflow:hidden;pointer-events:none}
-.loadingValues::after{content:'Live-Werte werden geladen …';position:fixed;inset:0;background:#e8eef24d;display:grid;place-items:center;color:#183852;font-weight:600;z-index:31;backdrop-filter:blur(3px)}
-.loadingValues #canvas{visibility:hidden}
+.loadingValues::after{content:'Live-Werte werden geladen …';position:fixed;top:.5rem;right:.5rem;padding:.4em .65em;border-radius:4px;background:#edf5fc;color:#183852;font-weight:600;z-index:31;pointer-events:none}
 .runtime-error,.write-notice{pointer-events:none}
 .runtime-error{top:12px;bottom:auto}
 
