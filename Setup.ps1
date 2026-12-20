@@ -8,6 +8,7 @@ if(-not (Test-Path .runtime/python.exe)){
     Expand-Archive $archive .runtime
     Add-Content .runtime/python312._pth '..' -Encoding ascii
 }
+& (Join-Path $PSScriptRoot 'Build-Launcher.ps1')
 if ($SourcePath) {
     & .runtime/python.exe -X utf8 import_tc.py $SourcePath
     if ($LASTEXITCODE) { throw 'Import failed' }

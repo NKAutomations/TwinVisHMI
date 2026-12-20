@@ -47,9 +47,10 @@
 <section id="watch"></section>
 </section></section>
 <section id="typesPanel" class="sidebarPanel" hidden>
-<h3>Datentypen für Frames</h3>
-<p class="fieldHint">Importierte und eigene DUTs stehen in jeder Seitenschnittstelle dieses Projekts zur Auswahl.</p>
-<button id="newDut" class="primary">DUTs ansehen und erstellen</button>
+<button id="newDut" class="primary">+ Datentyp erstellen</button>
+<input type="search" id="dutFilter" placeholder="Datentyp suchen …" aria-label="Datentyp suchen">
+<section id="dutTree"></section>
+<h3>Import</h3>
 <div class="dut-tools"><label>DUT-Dateien importieren<input id="dutFiles" type="file" accept=".TcDUT,.dut,.st" multiple></label>
 <label>DUT-Ordner importieren<input id="dutFolder" type="file" webkitdirectory multiple></label></div>
 <div class="panelGroup"><h3>Offline-Variablen</h3><label>TwinCAT-Variablenkatalog (TMC)<input id="importTypes" type="file" accept=".tmc,.xml"></label></div>
@@ -70,6 +71,7 @@
 <button id="dock" data-icon="panel" title="Eigenschaften ein-/ausblenden"></button><button id="focus" data-icon="focus" title="Arbeitsfläche maximieren · F8"></button>
 </nav>
 <div id="tabs"></div>
+<nav id="pathBar" aria-label="Bearbeitungspfad"></nav>
 <section id="desk"><div id="canvas"></div></section>
 <footer><span id="status"></span><button id="minus" data-icon="minus" title="Verkleinern"></button><button id="zoom" title="Auf 100 % zoomen"></button><button id="plus" data-icon="plus" title="Vergrößern"></button><button id="fit" title="Seite einpassen · F">Einpassen</button></footer>
 </article>
@@ -90,8 +92,16 @@
 <div class="dut-tools"><label>DUT-Dateien nachladen<input id="interfaceDutFiles" type="file" accept=".TcDUT,.dut,.st" multiple></label>
 <label>DUT-Ordner nachladen<input id="interfaceDutFolder" type="file" webkitdirectory multiple></label></div>
 <p id="parameterTypeMessage" role="status"></p><div class="actions"><button id="applyParameterType" class="primary" disabled>Typ übernehmen</button></div></dialog>
-<dialog id="dutDialog"><form method="dialog"><nav><strong>DUT-Katalog</strong><button data-icon="close" title="Schließen"></button></nav></form>
-<label>Datentyp<select id="dutChoice"></select></label><textarea id="dutSource" aria-label="DUT-Deklaration" spellcheck="false"></textarea>
+<dialog id="folderDialog"><form method="dialog"><nav><strong id="folderTitle"></strong><button data-icon="close" title="Schließen"></button></nav>
+<label>Zielordner auswählen oder neu eingeben<input id="folderName" list="folderChoices" placeholder="Gebäude/Erdgeschoss/Licht"></label><datalist id="folderChoices"></datalist>
+<p>Ein Schrägstrich legt Unterordner an. Ein leeres Feld verschiebt die Seite ins Hauptverzeichnis.</p>
+<div class="actions"><button id="movePage" type="submit" class="primary">Verschieben</button></div></form></dialog>
+<dialog id="dutDialog"><form method="dialog"><nav><strong id="dutTitle">Datentyp erstellen</strong><button data-icon="close" title="Schließen"></button></nav></form>
+<label>Ordner im Projekt<input id="dutPath" list="dutFolders" placeholder="z. B. Gebäude/Licht"></label><datalist id="dutFolders"></datalist>
+<section id="templates"><h3>Vorlage wählen</h3></section>
+<div class="dutWorkspace"><section><h3>ST-Deklaration</h3><textarea id="dutSource" aria-label="DUT-Deklaration" spellcheck="false"></textarea></section>
+<section><h3>Strukturfeld hinzufügen</h3><label>Feldname<input id="memberName" placeholder="z. B. bAktiv"></label><label>Datentyp<input id="memberType" list="dutMembers" value="BOOL"></label><datalist id="dutMembers"></datalist>
+<button id="insertMember">Feld einfügen</button><button id="checkDut">Deklaration prüfen</button><section id="dutPreview"></section></section></div>
 <p id="dutMessage" role="status"></p><div class="actions"><button id="saveDut" class="primary">Typ speichern</button></div></dialog>
 <dialog id="history"><form method="dialog"><nav><strong>Projektversionen</strong><button data-icon="close"></button></nav></form><section></section></dialog>
 <script type="module" src="/studio.js"></script></body></html>

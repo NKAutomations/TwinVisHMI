@@ -143,3 +143,56 @@ dialog textarea{display:block;width:100%;min-height:180px;padding:12px;border:1p
 .parameter-row{display:grid;grid-template-columns:1fr 1.25fr 1.15fr auto;gap:7px;align-items:end;padding:8px 0;border-bottom:1px solid #e3ebf0}.parameter-row label{min-width:0}.parameter-row>button{margin-bottom:4px}.parameter-row input,.parameter-row select{width:100%;margin-top:4px}.parameter-row input{min-width:0}#interfaceDialog{width:min(720px,94vw)}#interfaceAdvanced{margin-top:14px}#addParameter{margin-top:10px}
 #parameterTypeDialog{width:min(760px,94vw)}#parameterTypeSearch{width:100%;margin:12px 0}#parameterTypeCatalog{display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:180px}#parameterTypeList,#parameterTypeDetails{max-height:300px;overflow:auto;border:1px solid #dce8ee;padding:10px;border-radius:8px}#parameterTypeList button,#parameterTypeDetails code{display:block;width:100%;text-align:left}#parameterTypeList button.active{background:#d9eeeb;color:#174e48}#parameterTypeList .group{padding:10px 0 4px;color:#516b7a;font-size:.82rem}#parameterTypeDetails code{padding:6px;border-bottom:1px solid #e6eef1}.parameter-row label>button{padding:2px 6px;font-size:.82rem}
 .preview:fullscreen header,.preview:fullscreen footer{display:none!important}.preview:fullscreen main{height:100dvh}
+
+/* Projektstruktur */
+.preview #pathBar{display:none}
+#pathBar{height:34px;background:white;overflow:auto;scrollbar-width:thin;gap:4px}
+#pathBar button{padding:4px;color:#425870;max-width:230px;display:block;overflow:hidden;text-overflow:ellipsis}
+#pathBar button[aria-current]{background:#e8f1ff;color:#154fa8;font-weight:600}
+#pathBar span{color:#8798ac}
+#list .resourceFolder,#dutTree .resourceFolder{min-width:0;margin-left:4px}
+.resourceFolder summary{color:#244364;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.resourceFolder[open]>summary{color:#155dc4}
+#list .resourceFolder button,#dutTree button{width:100%;display:flex;justify-content:flex-start;padding:7px 6px 7px 15px;border:none;text-align:left;overflow:hidden}
+#dutTree button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#dutTree details details{margin-left:10px;border-left:1px solid var(--line)}
+#dutTree{margin:8px 0 16px}
+#dutFilter{margin-top:12px}
+#dutDialog{width:min(820px,94vw)}
+#dutDialog label,#folderDialog label{display:block;margin:12px 0}
+#dutDialog h3{margin:16px 0 8px;font-size:13px}
+#templates button,.dutWorkspace button{background:#edf4ff;color:#144fa9;margin:2px 6px 2px 0}
+.dutWorkspace{display:grid;grid-template-columns:2fr 1fr;gap:18px}
+#dutSource{height:36vh;tab-size:4;line-height:1.6}
+#dutPreview{margin-top:10px;overflow:auto;max-height:150px;overflow-wrap:anywhere;line-height:1.6}
+@media(max-width:680px){.dutWorkspace{display:block}}
+/* Bedienbausteine */
+#canvas .item[data-design],#list .preset{display:flex;align-items:center;justify-content:center;gap:.55em;padding:.35em;color:#203b50;border:1px solid #bbcdd9;background:#f8fbfd}
+#list .preset{justify-content:flex-start;margin:5px 0;padding:10px}
+[data-design]::before,.preview .DipSwitch::before{content:'';flex:none;width:1.6em;height:1.6em;box-sizing:border-box;border-radius:50%;background:#62788f;box-shadow:inset 0 0 0 .16em #d6e1ea,0 1px 3px #18334955}
+[data-design="Drehschalter"]::before{background:linear-gradient(white,white) center 15% / 12% 40% no-repeat,#38556d;transform:rotate(-42deg)}
+[data-design="Drehschalter"][data-feedback=on]::before{transform:rotate(42deg)}
+[data-design="Wippschalter"]::before,.preview .DipSwitch::before{width:2.1em;height:1.25em;border-radius:2em;background:radial-gradient(circle at 30% 50%,white 28%,transparent 31%),#7890a4;box-shadow:none}
+[data-feedback=on]::before,[data-design]:active::before{background-color:#058463}
+[data-design="Wippschalter"][data-feedback=on]::before,.preview .DipSwitch[aria-checked=true]::before{background:radial-gradient(circle at 70% 50%,white 28%,transparent 31%),#058463}
+[data-design="Leuchttaster"]::before{box-shadow:inset 0 0 0 .18em #89e7d2,inset 0 0 0 .28em #243d55}
+[data-design] small{font-size:.85em;color:inherit}
+[data-feedback=on] small{color:#00634c;font-weight:bold}
+.preview .DipSwitch{display:flex;align-items:center;justify-content:center;gap:.5em;white-space:nowrap;background:#f1f6fa;font-weight:600}
+.preview .chosenActor{outline:2px solid #1563b7;outline-offset:2px}
+.overview>.detailTitle strong{min-width:0;overflow-wrap:anywhere;line-height:1.2}
+.overview>.detailTitle{gap:.7em}
+.overview>.quick,.rooms,.Table{overflow-anchor:none;overscroll-behavior:contain}
+.preview [data-target="FrameFunktion"]{background:#fff;border:1px solid #c8d6e0;border-radius:9px}
+.preview [data-target="FrameFunktion"]>.Rectangle{background:#e5eff6;color:#153957;font-weight:600;border:0}
+.preview [data-target="FrameFktTaste"] .Rectangle{border:none;background:#f2f6fa}
+.preview [data-target="FrameFktTaste"] [data-design]{flex-direction:column;gap:.2em;border:none;background:#f3f8fb}
+.preview [data-target="FrameFktTaste"] [data-design] span{display:none}
+.preview [data-target="FrameFktTaste"] [data-design]::before{width:3.3em;height:3.3em;box-shadow:inset 0 0 0 .25em #e2ebf1,inset 0 0 0 .34em #627c91,0 2px 6px #203b5033}
+.preview [data-target="FrameFktTaste"] [data-design] small{font-weight:600;margin-top:.4em}
+.quick .lightLabel{background:#ffe575;padding:0 .6em;border-radius:4px}
+#pendingPage{z-index:30;background:#f5f8fa;overflow:hidden;pointer-events:none}
+.loadingValues::after{content:'Live-Werte werden geladen …';position:fixed;inset:0;background:#e8eef24d;display:grid;place-items:center;color:#183852;font-weight:600;z-index:31;backdrop-filter:blur(3px)}
+.loadingValues #canvas{visibility:hidden}
+.runtime-error,.write-notice{pointer-events:none}
+.runtime-error{top:12px;bottom:auto}

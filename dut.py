@@ -75,6 +75,8 @@ def merge_catalog(catalog,files):
                 prior=next((k for k in specs if k.casefold()==name.casefold()),None)
                 if prior and specs[prior]!=definition:raise ValueError('Widersprüchliche Definition für '+name)
                 specs[prior or name]=definition
+                if file.get('folder'):
+                    catalog.setdefault('dutFolders',{})[name]=file['folder']
         except (ValueError,TypeError,KeyError,ET.ParseError) as error:
             raise ValueError(f"{file.get('name','DUT')}: {error}") from error
     catalog.setdefault('dut',{}).update(specs)

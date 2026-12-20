@@ -2,7 +2,7 @@
 
 ## Einstieg
 
-**Start.cmd** öffnet den Editor unter [127.0.0.1:8765](http://127.0.0.1:8765/). Beim ersten Start läuft die Simulation. Ein zuvor gestarteter Editor kann im Browser neu geladen werden. Ungespeicherte Änderungen davor über **Speichern** sichern. Für eine portable Installation das komplette ZIP entpacken. Die beigefügte Windows-x64-Laufzeit lädt keine Browserbibliotheken aus dem Internet.
+**TwinVis Studio.exe** öffnet den Editor unter [127.0.0.1:8765](http://127.0.0.1:8765/). Die EXE bleibt neben `web`, `.runtime` und `data` im TwinVis-Ordner. Für einen Desktop-Start lässt sich eine Verknüpfung zur EXE anlegen. **Setup.ps1** richtet die Laufzeit ein und baut die EXE. Mit **Build-Launcher.ps1** lässt sich nur die EXE neu bauen. Beim ersten Start läuft die Simulation.
 
 **Vorschau** öffnet einen getrennten Tab mit dem aktuellen Entwurf. Die Hauptnavigation unten führt zu den importierten Bedienseiten. Die Auswahl im Kopf enthält zusätzlich alle Einzelkomponenten. Änderungen am Projekt haben keine Wirkung auf die TwinCAT-Quelldateien.
 
@@ -12,7 +12,24 @@ Unter **Projekte** ein vorhandenes Projekt öffnen oder ein neues Projekt mit le
 
 Links unter **Runtime** die Startseite auswählen und **Veröffentlichen** wählen. **Im Browser öffnen** startet den veröffentlichten Stand unter **/runtime** ohne Editorleisten. **Im Vollbild starten** öffnet einen eigenen Microsoft-Edge-Kiosk. Beide übernehmen bei einer aktiven Verbindung das ADS-Ziel und den Bedienmodus aus dem Editor. Die Runtime-Einstellung liegt im lokalen Projektordner. Änderungen am HMI-Layout greifen nach der nächsten Veröffentlichung.
 
-Für die HTTPS-Ansicht im LAN kann die veröffentlichte Version eines Projekts mit **Tablet.cmd --project PROJEKT-ID** gestartet werden. Die Projekt-ID steht in der Editor-URL. Die HTTPS-Ansicht verwendet bei diesem Aufruf ausschließlich den veröffentlichten Stand.
+### Webvisu direkt öffnen
+
+1. Die HMI einmal im Editor unter **Runtime** veröffentlichen. Für einen lokalen Start mit SPS-Verbindung einmal bei aktiver ADS-Verbindung **Im Browser öffnen** oder **Im Vollbild starten** wählen. Dabei wird das Runtime-Ziel lokal gespeichert.
+2. **Webvisu.cmd** öffnet die veröffentlichte HMI direkt. Wenn TwinVis schon läuft, führt auch [127.0.0.1:8765/runtime](http://127.0.0.1:8765/runtime) dorthin. Ein eigenes Projekt lässt sich mit `Webvisu.cmd --project PROJEKT-ID` öffnen. Die Projekt-ID steht im Editor hinter `?project=`.
+
+### Webvisu im LAN
+
+1. Auf dem Windows-PC **Tablet.cmd** doppelklicken. TwinVis erkennt die LAN-IPv4 und zeigt die HTTPS-Adresse mit Benutzer `tablet` und einem Kennwort für diesen Start an. Das Fenster muss geöffnet bleiben. Beim ersten Start erzeugt TwinVis mit OpenSSL ein eigenes Zertifikat. Falls ein Gerät das Zertifikat nicht kennt, kann das öffentliche Zertifikat `data/<IPv4>.crt` auf diesem Gerät als vertrauenswürdig eingerichtet werden.
+2. Auf dem Handy, Tablet oder einem anderen PC die angezeigte Adresse im Browser öffnen und sich mit den angezeigten Zugangsdaten anmelden. Der Viewer zeigt die veröffentlichte HMI. Der Editor bleibt an die lokale Adresse `127.0.0.1:8765` gebunden.
+3. Für ein eigenes Projekt `Tablet.cmd --project PROJEKT-ID` verwenden. Bei mehreren Netzwerkkarten lässt sich die Adresse mit `--ip LAN-IP` angeben. TwinVis nutzt ein vorhandenes ADS-Leseprofil aus `data/tablet.json` oder dem jeweiligen Projektordner unter `data/projects/`. Es enthält `net`, `port` und das Feld `read` mit den freigegebenen Symbolpfaden. `--offline` startet die Anzeige ohne ADS. Die Bedienung mit ADS-Schreiben steht in der lokalen Runtime zur Verfügung.
+
+Falls der Port nur auf dem Windows-PC erreichbar ist, kann eine Administratorin oder ein Administrator im vertrauenswürdigen Heimnetz den Zugriff für das private Windows-Profil auf TCP 8766 und das lokale Subnetz eingrenzen. Der Befehl wird im TwinVis-Ordner ausgeführt. [Microsoft Learn – New-NetFirewallRule](https://learn.microsoft.com/powershell/module/netsecurity/new-netfirewallrule)
+
+```powershell
+New-NetFirewallRule -DisplayName 'TwinVis Webvisu (LAN)' -Direction Inbound -Action Allow `
+  -Profile Private -Protocol TCP -LocalPort 8766 -RemoteAddress LocalSubnet4 `
+  -Program (Resolve-Path '.runtime/python.exe').Path
+```
 
 ## Designer
 
@@ -40,7 +57,7 @@ Unter **ADS** die installierte Route und den SPS-Port auswählen oder eine Route
 
 **Setup.ps1** richtet die Python-Laufzeit ein. Ohne PLC-Import beginnt TwinVis mit einer leeren Startseite. Für einen Import **Setup.ps1 -SourcePath <PLC-Projektordner>** verwenden. Der Import liest die Quelldateien und hält seine Ergebnisse unter **data/**. Alternativ kann ein Importpfad in **data/import-source.txt** gespeichert werden.
 
-Der Ordner **data/** enthält Projekte, Bilder, Entwürfe, Betriebseinstellungen, ADS-Schreibprofile und Prüfprotokolle. Diese Daten gehören zum jeweiligen Arbeitsplatz und sind vom Repository ausgeschlossen. Sicherung, Austausch und Verteilung eines Projekts erfolgen getrennt vom Quellcode. Das lokale Windows-Paket kann Daten der Installation enthalten und ist ebenfalls vom Repository ausgeschlossen.
+Der Ordner **data/** enthält Projekte, Bilder, Entwürfe, Betriebseinstellungen, ADS-Profile und Prüfprotokolle. Diese Daten gehören zum jeweiligen Arbeitsplatz und sind vom Repository ausgeschlossen. Das mit **package_studio.py** gebaute Windows-Paket enthält Programmdateien, die EXE und die Laufzeit. Projekte und Einstellungen lassen sich separat über den Datenordner sichern.
 
 ## Prüfung und Grenzen
 

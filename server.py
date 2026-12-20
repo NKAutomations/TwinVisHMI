@@ -11,6 +11,10 @@ data.mkdir(exist_ok=True)
 lock=threading.Lock()
 projects.bootstrap(data)
 class Studio(BaseHTTPRequestHandler):
+    def log_message(self,format,*args):
+        if sys.stderr is not None:
+            super().log_message(format,*args)
+
     def respond(self,status,body=b'',kind='application/json'):
         self.send_response(status)
         self.send_header('Content-Type',kind)
@@ -131,7 +135,7 @@ class Studio(BaseHTTPRequestHandler):
                 (folder/'media').mkdir(exist_ok=True)
                 (folder/'media'/filename).write_bytes(raw)
                 return self.json(201,{'path':'media/'+filename})
-            if name in ('/types/dut','/interface/parse'):
+            if name in ('/types/dut','/types/check','/interface/parse'):
                 from dut import merge_catalog,parse_interface
                 with lock:
                     catalog=json.loads((folder/'types.json').read_bytes())
@@ -141,8 +145,13 @@ class Studio(BaseHTTPRequestHandler):
                     if not isinstance(files,list) or not 1<=len(files)<=500:
                         raise ValueError('Eine bis 500 DUT-Dateien auswählen')
                     names=merge_catalog(catalog,files)
+                    if name=='/types/check':
+                        return self.json(200,{'types':{key:catalog['dut'][key] for key in names}})
+                    if 'folder' in obj:
+                        for key in names:
+                            catalog.setdefault('dutFolders',{})[key]=obj['folder']
                     projects.atomic(folder/'types.json',catalog)
-                return self.json(200,{'names':names,'dut':catalog['dut']})
+                    return self.json(200,{'names':names,'dut':catalog['dut'],'folders':catalog.get('dutFolders',{})})
             if name=='/types/import':
                 from import_tc import symbols
                 source=obj.get('xml')
