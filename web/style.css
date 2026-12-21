@@ -259,9 +259,10 @@ dialog textarea{display:block;width:100%;min-height:180px;padding:12px;border:1p
 .statusField[data-feedback=on] strong{background:#d7efe3;color:#14482e}
 .statusField[data-feedback=off] strong,.statusField[data-feedback=unknown] strong{background:#e8eef3;color:#344b5e}
 .writePending{position:absolute;inset:auto 0 0;background:#fff2cf;color:#5a3907;font-size:.72em;pointer-events:none}
-.signalLamp{height:1.6em;width:1.6em;border-radius:50%;background:#a5afb8;border:3px solid #eff4f8;box-shadow:0 0 0 1px #52667b}
-[data-feedback=on]>.signalLamp{background:#168659;box-shadow:0 0 0 1px #527973,0 0 9px #03926066}
-[data-feedback=unknown]>.signalLamp{background:repeating-linear-gradient(45deg,#a5afb8 0 4px,#d8dfe4 4px 8px)}
+.lampArea{container-type:size;display:grid;place-items:center;flex:1;align-self:stretch;min-height:0}
+.signalLamp{height:min(var(--diameter),100cqw);aspect-ratio:1;box-sizing:border-box;border-radius:50%;background:#a5afb8;border:3px solid #eff4f8;box-shadow:0 0 0 1px #52667b}
+[data-feedback=on] .signalLamp{background:#168659;box-shadow:0 0 0 1px #527973,0 0 9px #03926066}
+[data-feedback=unknown] .signalLamp{background:repeating-linear-gradient(45deg,#a5afb8 0 4px,#d8dfe4 4px 8px)}
 .instrumentReadout{display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;gap:4px .65em;line-height:1.15}
 .instrumentSetpoint{color:#25468c;font-size:.78em}
 .instrumentOverflow{color:#762017;font-size:.78em;font-weight:650}
@@ -299,3 +300,4 @@ body[data-theme=Retro] .measurement:not([data-theme]),.measurement[data-theme=Re
 .flowLayout .widgetCaption{font-size:inherit}
 @media (prefers-reduced-motion:reduce){.production .navbutton,.production .item[title$="GVL_Visu.bQuitError"],.drawerContent{transition:none}}
 
+.boundCaption{position:absolute;top:0;left:0;max-width:100%;padding:1px 5px;background:#ffffffed;color:#17364b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}

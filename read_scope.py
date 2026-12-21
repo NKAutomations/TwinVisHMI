@@ -5,7 +5,7 @@ from collections import defaultdict
 from ads import PATH
 from operation import BLIND_COMMANDS, POSITION, pattern
 
-DIRECT=('bind','feedback','targetValue','fault','boost','moving','command','setpoint','movingUp','movingDown',*BLIND_COMMANDS)
+DIRECT=('bind','captionPath','namePath','feedback','targetValue','fault','boost','moving','command','setpoint','movingUp','movingDown',*BLIND_COMMANDS)
 CONDITIONS=('activeWhen','hidden','disabledWhen')
 PROPERTIES=('1999528970','401380312','654395497')
 REFERENCE=re.compile(r'\.?[a-z_]\w*(?:\[[^\[\]]+\]|\.\w+)*',re.I)
@@ -104,6 +104,10 @@ class PublishedReads:
                     continue
                 for path in REFERENCE.findall(self.resolve(expression,scope)):
                     add_item_path(path)
+            if item['kind']=='Histogram' and root:
+                start=int(item.get('start',1))
+                count=min(1000,max(1,int(item.get('sampleCount',self.constants.get('cgvlparam_temphistomaxarr',288)))))
+                self.add(root+'[INDEX]',range(start,start+count))
             if item['kind']=='Table' and root:
                 rows=table_rows(item)
                 columns={part.strip() for part in item.get('columns','').split(',')}

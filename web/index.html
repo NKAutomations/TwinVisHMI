@@ -38,7 +38,7 @@
 <label>AMS-Net-ID<input id="routeNet" placeholder="1.2.3.4.1.1"></label>
 <div class="actions"><button id="routeManager">TwinCAT öffnen</button><button id="addRoute">Route anlegen</button></div>
 <p id="routeMessage" role="status"></p></details>
-<div class="pair"><label>AMS-Net-ID<input id="net" placeholder="1.2.3.4.1.1"></label><label>SPS-Port<input id="port" type="number" min="851" max="899" value="851"></label></div>
+<div class="pair"><label>AMS-Net-ID<input id="net" placeholder="1.2.3.4.1.1"></label><label>SPS-Port<input id="port" type="number" min="801" title="TwinCAT 2 · 801, 811, 821, 831 | TwinCAT 3 · 851–899" max="899" value="851"></label></div>
 <label id="operationOption" hidden><input type="checkbox" id="operate" aria-describedby="operationHint"> <span>Schreiben für dieses Projekt aktivieren</span></label>
 <p id="operationHint" class="fieldHint">Bedienelemente mit einer Variablenbindung dürfen SPS-Werte ändern.</p>
 <div class="actions"><button id="connect" class="primary">Nur lesend verbinden</button><button id="disconnect">Trennen</button></div>

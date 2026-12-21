@@ -19,6 +19,10 @@ const assert=require('node:assert/strict')
   await page.route('**/ads/read?*',async route=>{
    const {paths}=route.request().postDataJSON()
    const values={}
+   if(paths.includes('Demo.Caption'))values['Demo.Caption']='Pumpe 1'
+   if(paths.includes('Demo.Name'))values['Demo.Name']='Motor A'
+   for(const n of [-1,0,1])if(paths.includes('Demo.Chart['+n+']'))values['Demo.Chart['+n+']']=10+n
+   if(paths.includes('Demo.On'))values['Demo.On']=true
    if(paths.includes('Demo.Actual')&&actual!==undefined)values['Demo.Actual']=actual
    if(paths.includes('Demo.Target')&&target!==undefined)values['Demo.Target']=target
    await route.fulfill({json:{values}})
@@ -105,6 +109,35 @@ const assert=require('node:assert/strict')
   await instruments.last().click()
   await expect(property('Farbe Farbzone 1')).toHaveValue('#3050d0')
   await expect(property('Sollwertvariable')).toHaveValue('Demo.Target')
+  await page.click('#tools')
+  await page.fill('#filter','Signallampe')
+  await page.locator('#list .preset').filter({hasText:'Signallampe'}).first().click()
+  await change('X',1200)
+  await change('Y',400)
+  await change('Variable','Demo.On')
+  await change('Name aus Variable','Demo.Name')
+  await change('Beschriftung aus Variable','Demo.Caption')
+  await property('Zustandstext anzeigen').uncheck()
+  const lamp=page.locator('#canvas>.SignalLamp')
+  const diameter=async()=> (await lamp.locator('.signalLamp').boundingBox()).width
+  const before=await diameter()
+  assert.ok(before>5)
+  await change('H',300)
+  await change('B',300)
+  assert.ok(await diameter()>before*1.5)
+  await change('Lampengröße %',40)
+  assert.ok(await diameter()<before*1.4)
+  for(const [index,name] of ['Array-Verlauf','Kippschalter','Potentiometer'].entries()){
+   await page.fill('#filter',name)
+   await page.locator('#list').getByRole('button',{name,exact:true}).click()
+   await change('X',40+index*450)
+   await change('Y',880)
+   await change('Variable',['Demo.Chart','Demo.On','Demo.Target'][index])
+   if(index===0){
+    await change('Erster Index',-1)
+    await change('Werte (max. 1000)',3)
+   }
+  }
   for(const name of ['Durchfluss','Wartung']){
    if(!(await page.locator('#new').isVisible()))await page.click('#pages')
    page.once('dialog',dialog=>dialog.accept(name))
@@ -156,6 +189,12 @@ const assert=require('node:assert/strict')
   await page.click('#publish')
   await expect(page.locator('#runtimeMessage')).toHaveText(/^Version \d+ veröffentlicht\.$/)
   await page.goto(published.href)
+  await expect(lamp).toHaveAttribute('data-feedback','on')
+  await expect(lamp).toHaveAttribute('aria-label','Motor A')
+  await expect(lamp).toHaveText('Pumpe 1')
+  await expect(page.locator('.Histogram canvas')).toHaveCount(1)
+  await expect(page.locator('.DipSwitch')).toHaveAttribute('data-feedback','on')
+  await expect(page.locator('.Potentiometer360 input')).toHaveCount(1)
   const tabs=page.locator('.TabControl')
   await expect(tabs.getByText('Durchfluss öffnen')).toBeVisible()
   await tabs.getByRole('button',{name:'Wartung',exact:true}).click()

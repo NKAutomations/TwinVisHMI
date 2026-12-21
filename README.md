@@ -131,3 +131,11 @@ Unter **ADS → Aktualisierung** stehen ein festes Intervall von **100 bis 2.000
 ## Beispiel ohne Anlagenimport
 
 `.runtime\python.exe actuator_example.py` erstellt ein eigenständiges, veröffentlichtes Projekt mit einer Aktortabelle und einem wiederverwendbaren Detailframe. Es enthält keine Hausdaten und keine ADS-Zieladresse. Der erzeugte Link führt zum Editor dieses Projekts. Das Beispiel lässt sich ohne SPS betrachten. Für den vollständigen Browser-Test mit einem lokal simulierten ADS-Ziel dient `test_actuator.py`. Der Test schaltet einen Aktor, schreibt einen Sollwert, liest dessen Rückmeldung und prüft die Störanzeige. Ein separates Projekt im selben Test benutzt ausschließlich ADS-Online-Typen.
+
+### Ausgaben mit SPS-Texten gestalten
+
+Wähle unter **Werkzeuge → Anzeigen** die Signallampe. Verknüpfe in **Datenbindung** die Variable mit einem BOOL. Über **Name aus Variable** legst du den Laufzeitnamen für Tooltip und Bedienhilfen fest. **Beschriftung aus Variable** liefert den sichtbaren Text. Beide Felder akzeptieren STRING oder WSTRING. Die statischen Texte dienen als Ersatz bei fehlenden Werten. Name und Beschriftung ändern keine SPS-Adresse.
+
+Schalte **Zustandstext anzeigen** aus, wenn die Leuchte allein genügen soll. Über **B** und **H** vergrößerst du die Fläche. **Lampengröße %** regelt den Anteil des freien Platzes im Element.
+
+Für bereits gespeicherte Messreihen wähle **Grundelemente → Array-Verlauf**. Verknüpfe den Arraynamen ohne Index und stelle ersten Index, Anzahl und Einheit ein. Für einzelne fortlaufende Messwerte verwende **Trend**.

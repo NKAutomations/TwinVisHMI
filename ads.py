@@ -19,8 +19,8 @@ def check(code):
         raise AdsError(f'{msg} (0x{code:X})')
 
 def address(net,port):
-    if not isinstance(net,str) or not re.fullmatch(r'\d{1,3}(?:\.\d{1,3}){5}',net) or type(port)!=int or not 851<=port<=899:
-        raise AdsError('AMS-Net-ID und SPS-Port 851–899 prüfen')
+    if not isinstance(net,str) or not re.fullmatch(r'\d{1,3}(?:\.\d{1,3}){5}',net) or type(port)!=int or not (port in (801,811,821,831) or 851<=port<=899):
+        raise AdsError('AMS-Net-ID und SPS-Port 801/811/821/831 oder 851–899 prüfen')
     return bytes(map(int,net.split('.')))+struct.pack('<H',port)
 
 class Native:

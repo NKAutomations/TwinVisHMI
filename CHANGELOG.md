@@ -1,5 +1,12 @@
 # Changelog
 
+## Unveröffentlicht
+
+- TwinCAT-2-Ports 801, 811, 821 und 831 sind auswählbar.
+- Signallampen skalieren mit der Fläche. Anzeigeelemente erhalten Optionen für Beschriftung, Zustandstext und Ausrichtung.
+- Typangaben an Variablenfeldern sowie dynamische Namen und Beschriftungen ergänzt.
+- Array-Verlauf, Kippschalter und Potentiometer in den Grundelementen ergänzt.
+
 ## 0.1.5
 
 - Projekte lassen sich samt Entwurf, Veröffentlichung, Typkatalog und Bildern als Projektdatei übertragen. ADS-Ziele und lokale Zugangsdaten bleiben am jeweiligen PC.

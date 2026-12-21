@@ -341,18 +341,20 @@ $('new').onclick=()=>{
 }
 const controlDesigns={Drehschalter:'RotarySwitch',Wippschalter:'Button',Drucktaster:'PushSwitch',Leuchttaster:'PushSwitch'}
 const instrumentKinds=['Gauge','BarGauge','Level']
-Object.assign(kinds,{RotarySwitch:'Drehschalter',Gauge:'Rundinstrument',SignalLamp:'Signallampe',StatusField:'Statusfeld',DigitalDisplay:'Digitalanzeige',BarGauge:'Balkenanzeige',Level:'Füllstand',Drawer:'Klapppanel',TabControl:'Register',PageMenu:'Seitenmenü',Thermostat:'Thermostat',Blind:'Jalousie',Trend:'Trend'})
+Object.assign(kinds,{Histogram:'Array-Verlauf',DipSwitch:'Kippschalter',Potentiometer360:'Potentiometer',RotarySwitch:'Drehschalter',Gauge:'Rundinstrument',SignalLamp:'Signallampe',StatusField:'Statusfeld',DigitalDisplay:'Digitalanzeige',BarGauge:'Balkenanzeige',Level:'Füllstand',Drawer:'Klapppanel',TabControl:'Register',PageMenu:'Seitenmenü',Thermostat:'Thermostat',Blind:'Jalousie',Trend:'Trend'})
 function applyTheme(){
  document.body.dataset.theme=themes.includes(settings.theme)?settings.theme:'Modern'
  $('projectTheme').value=document.body.dataset.theme
 }
 function add(kind,x,y,preset=null,binding=''){
- const kindSize={Gauge:[280,230],BarGauge:[300,104],Level:[170,265],Drawer:[360,250],TabControl:[480,300],Table:[420,300],Blind:[240,220],Thermostat:[260,145],Trend:[410,230],PageMenu:[280,180]}
+ const kindSize={Histogram:[420,200],SignalLamp:[180,140],Gauge:[280,230],BarGauge:[300,104],Level:[170,265],Drawer:[360,250],TabControl:[480,300],Table:[420,300],Blind:[240,220],Thermostat:[260,145],Trend:[410,230],PageMenu:[280,180]}
  const [defaultWidth,defaultHeight]=kindSize[kind]||[220,60]
  snapshot()
  const w=Math.min(page.w,defaultWidth),h=Math.min(page.h,defaultHeight)
  const i={id:crypto.randomUUID(),kind,x:x??Math.round((page.w-w)/2),y:y??Math.round((page.h-h)/2),w,h,text:['Table','Frame','Image'].includes(kind)?'':kinds[kind],bind:'',size:18,targets:[],args:{},start:1,count:8,index:''}
- if(kind==='Button'||kind==='Checkbox')i.event='Umschalten'
+ if(kind==='Histogram')Object.assign(i,{sampleCount:100,unit:''})
+ if(kind==='DipSwitch')i.design='Wippschalter'
+ if(kind==='Button'||kind==='Checkbox'||kind==='DipSwitch')i.event='Umschalten'
  if(kind==='TabControl')i.tabs=[]
  if(kind==='PageMenu')i.links=[]
  if(preset){
@@ -1553,11 +1555,17 @@ function paint(parent,p,sx,sy,args,stack){
  }
  if(i.tableOwner||original!==selected&&hidden(i,args))continue
  if(preview&&p.name.includes('Grundriss')&&i.kind==='Rectangle'&&/^Taster Ausblenden$/i.test(i.text))continue
+ const caption=i.captionPath?valueAt(resolve(i.captionPath,args)):undefined
+ const name=i.namePath?valueAt(resolve(i.namePath,args)):undefined
+ if(caption!=null)i={...i,text:String(caption)}
  const key=resolve(i.bind||(i.kind==="DipSwitch"?i.props?.[743958181]:""),args)
  let value=valueAt(key)
  if(key.endsWith('.sName')&&(!live||p.name==='FrameFunktion'))value??=db.labels?.[key.slice(0,-6)]
  const box=el(parent,'div','', 'item '+i.kind+(selected===original?' selected':''))
  box.model=original;geometry(box,i,sx,sy)
+ if(i.controlAlign&&['SignalLamp','StatusField','DigitalDisplay'].includes(i.kind)){
+  box.style.alignItems=({Links:'flex-start',Rechts:'flex-end'})[i.controlAlign]||'center'
+ }
  if(themes.includes(i.theme))box.dataset.theme=i.theme
  if(preview&&i.kind==='DipSwitch'&&p.name.includes('Grundriss')){
   Object.assign(box.style,{left:1690*sx+'px',top:893*sy+'px',width:200*sx+'px',height:54*sy+'px',fontSize:Math.max(9,20*sy)+'px'})
@@ -1579,7 +1587,13 @@ function paint(parent,p,sx,sy,args,stack){
  if(i.disabledWhen.toLowerCase()!=='true')box.style.opacity='.45'
  if(preview){box.inert=true;box.style.pointerEvents='none'}
  }
- box.dataset.target=i.targets?.[0]||'';box.title=[i.hint,key].filter(Boolean).join(' · ')
+ box.dataset.target=i.targets?.[0]||''
+ if(i.namePath||i.captionPath){
+  const accessible=String(name??i.alias??caption??i.text??'')
+  box.setAttribute('aria-label',accessible)
+  box.dataset.name=accessible
+ }
+ box.title=[name??(i.namePath?i.alias:''),i.hint,key].filter(Boolean).join(' · ')
  const tabs=i.tabs||[]
  const tabIndex=Math.min(values.get('tab.'+p.name+i.id)||0,Math.max(0,tabs.length-1))
  const activeTab=tabs[tabIndex]
@@ -1661,16 +1675,16 @@ function paint(parent,p,sx,sy,args,stack){
  const field=el(box,'input');field.type='number';field.min=i.min??'';field.max=i.max??'';field.step=i.step??1;field.disabled=!preview||readOnlyPath(i.bind,args)||!canWrite(key);field.value=value??''
  field.onchange=()=>{if(field.checkValidity())submitValue(key,Number(field.value));else field.reportValidity()}
  }else if(i.kind==='Histogram'){
- const samples=Array.from({length:db.constants?.cgvlparam_temphistomaxarr||288},(_,n)=>valueAt(key+'['+(n+1)+']'))
+ const samples=Array.from({length:Math.min(1000,i.sampleCount??db.constants?.cgvlparam_temphistomaxarr??288)},(_,n)=>valueAt(key+'['+(n+(i.start??1))+']'))
  const numbers=samples.filter(Number.isFinite)
- if(numbers.length<2)box.textContent='Temperaturverlauf · keine Daten'
+ if(numbers.length<2)box.textContent=(i.text||'Verlauf')+' · keine Daten'
  else{
  const chart=el(box,'canvas'),ctx=chart.getContext('2d')
  chart.width=800;chart.height=250
  const lo=Math.min(...numbers),hi=Math.max(...numbers)
  ctx.strokeStyle='#168b80';ctx.lineWidth=3;ctx.beginPath()
  samples.forEach((v,n)=>{if(Number.isFinite(v))ctx.lineTo(n*800/samples.length,230-190*(v-lo)/Math.max(.1,hi-lo))})
- ctx.stroke();ctx.fillStyle='#24394b';ctx.font='20px Segoe UI';ctx.fillText(lo.toFixed(1)+' – '+hi.toFixed(1)+' °C',10,24)
+ ctx.stroke();ctx.fillStyle='#24394b';ctx.font='20px Segoe UI';ctx.fillText(lo.toFixed(1)+' – '+hi.toFixed(1)+' '+(i.unit??'°C'),10,24)
  }
  }else if(['Slider','Potentiometer360'].includes(i.kind)){
  const slider=el(box,'input');slider.type='range';slider.disabled=!preview||readOnlyPath(i.bind,args)||!canWrite(key)
@@ -1687,25 +1701,28 @@ function paint(parent,p,sx,sy,args,stack){
  const state=value===true?'on':value===false?'off':known?'value':'unknown'
  box.classList.add('measurement','statusField')
  box.dataset.feedback=state
- el(box,'span',i.text||kinds[i.kind],'widgetCaption')
+ if(i.showControlLabel!==false)el(box,'span',i.text||kinds[i.kind],'widgetCaption')
  const label=value===true?'Ein':value===false?'Aus':enumLabel??(known?(members?.length?'Unbekannt ('+value+')':String(value)):'Kein Wert')
- el(box,'strong',({on:'✓',off:'○',value:'●',unknown:'?'})[state]+' '+label)
+ if(i.showFeedback!==false)el(box,'strong',({on:'✓',off:'○',value:'●',unknown:'?'})[state]+' '+(value===true?i.feedbackOn??label:value===false?i.feedbackOff??label:known?label:i.feedbackUnknown??label))
  }else if(instrumentKinds.includes(i.kind))renderInstrument(box,i,value,args)
  else if(['SignalLamp','DigitalDisplay'].includes(i.kind)){
  const m=measurement(value,i)
  box.classList.add('measurement')
- el(box,'span',i.text||kinds[i.kind],'widgetCaption')
+ if(i.showControlLabel!==false)el(box,'span',i.text||kinds[i.kind],'widgetCaption')
  if(i.kind==='SignalLamp'){
   box.dataset.feedback=value===true?'on':value===false?'off':'unknown'
-  el(box,'span','','signalLamp')
+  const area=el(box,'span','','lampArea')
+  el(area,'span','','signalLamp')
+  area.style.justifyItems=({Links:'start',Rechts:'end'})[i.controlAlign]||'center'
+  area.style.setProperty('--diameter',Math.min(100,Math.max(1,i.lampSize??95))+'%')
  }
- el(box,'strong',i.kind==='SignalLamp'?(value===true?'Ein':value===false?'Aus':'—'):m.label)
+ if(i.showFeedback!==false)el(box,'strong',i.kind==='SignalLamp'?(value===true?i.feedbackOn??'Ein':value===false?i.feedbackOff??'Aus':i.feedbackUnknown??'—'):m.label)
  }else{
- if(i.kind==='Meter360'){const meter=el(box,'meter');meter.min=i.min??0;meter.max=i.max??100;meter.value=value??0;meter.style.width='90%';box.append(String(value??'—'));if(!preview&&stack.length===1)box.onpointerdown=e=>flow?select(original,e.shiftKey):move(e,original);continue}
+ if(i.kind==='Meter360'){if(i.captionPath)el(box,'span',i.text,'widgetCaption');const meter=el(box,'meter');meter.min=i.min??0;meter.max=i.max??100;meter.value=value??0;meter.style.width='90%';box.append(String(value??'—'));if(!preview&&stack.length===1)box.onpointerdown=e=>flow?select(original,e.shiftKey):move(e,original);continue}
  if(i.kind==='Checkbox'&&i.text)box.style.fontSize=Math.max(6,Math.min(i.size*sy*1.25,(i.w*sx-15)/(i.text.length*.56)))+'px'
  if(i.kind==='Checkbox'){box.classList.add(value?'checked':'unchecked');box.classList.toggle('unknown',value===undefined)}
  const t=i.text||i.targets?.[0]||(i.kind==='PushSwitch'?key.split('.').at(-1):'')
- box.textContent=/%[-.\d]*[a-z]/i.test(t)?t.replace(/%[-.\d]*[a-z]/ig,format=>{
+ box.textContent=caption!=null?String(caption):/%[-.\d]*[a-z]/i.test(t)?t.replace(/%[-.\d]*[a-z]/ig,format=>{
  const digits=format.match(/\.(\d+)f/i)
  return digits&&Number.isFinite(value)?value.toFixed(Math.min(12,+digits[1])):String(value??'—')
  }):(i.kind==='Button'||i.kind==='Checkbox'||i.activeWhen)&&t?t:value??(t||i.hint||'')
@@ -1730,6 +1747,10 @@ function paint(parent,p,sx,sy,args,stack){
    const pending=pendingWrites.has(box.dataset.command)
    box.setAttribute('aria-busy',String(pending))
   }
+ }
+ if(i.captionPath&&['Slider','Potentiometer360','SpinControl','ComboBoxInteger','Image','Table','Frame','TabControl','PageMenu','Histogram'].includes(i.kind)){
+  const title=String(caption??i.text??'')
+  if(title)el(box,'span',title,'boundCaption')
  }
  if(preview&&p.name==='FrameFktTaste'&&i.kind==='Rectangle'&&valueAt(resolve('stFunktionTaster.bFnkt',args))===true){
   box.style.background='#ceefe2';box.style.color='#0f5040'
@@ -2243,6 +2264,10 @@ function inspect(){
  else f.value=obj[key]??def
  f.title=title;f.setAttribute('aria-label',title)
  if(opts==='bind'){
+ if(key!=='bind'&&obj===i){
+  const type={captionPath:'STRING / WSTRING',namePath:'STRING / WSTRING',setpoint:'Numerisch',targetValue:'Numerisch',index:'Ganzzahl'}[key]||'BOOL'
+  el(l,'small','Erwartet · '+type,'fieldHint')
+ }
  f.onfocus=()=>{bindObj=obj;bindKey=key}
  const b=btn(container,'',()=>{bindObj=obj;bindKey=key;showPane('tree')})
  b.title='Variable auswählen';icon(b,'tree')
@@ -2265,6 +2290,8 @@ function inspect(){
  }
  if(key==='durationSeconds')value=Math.min(3600,Math.max(10,value))
  if(['w','h','size','count'].includes(key))value=Math.max(1,value)
+ if(key==='lampSize')value=Math.min(100,Math.max(1,value))
+ if(key==='sampleCount')value=Math.max(1,Math.min(1000,Math.floor(value)))
  if(key==='alpha')value=Math.min(100,Math.max(0,value))
  if(['border','radius'].includes(key))value=Math.max(0,value)
  f.value=value
@@ -2340,9 +2367,11 @@ function inspect(){
  const data=group('Datenbindung')
  p.insertBefore(data.parentElement,a.parentElement)
  const binding=field(data,'Variable','bind','','bind')
- const numeric=['Slider','SpinControl','ComboBoxInteger','Meter360','Gauge','BarGauge','Level','Trend','Thermostat','Blind','DigitalDisplay']
+ field(data,'Name aus Variable','namePath','','bind')
+ field(data,'Beschriftung aus Variable','captionPath','','bind')
+ const numeric=['Potentiometer360','Slider','SpinControl','ComboBoxInteger','Meter360','Gauge','BarGauge','Level','Trend','Thermostat','Blind','DigitalDisplay']
  const expected=['Button','Checkbox','PushSwitch','RotarySwitch','SignalLamp','DipSwitch'].includes(i.kind)?'BOOL':
-  numeric.includes(i.kind)?'Numerischer SPS-Typ':i.kind==='StatusField'?'BOOL oder ENUM':i.kind==='Table'?'ARRAY':''
+  numeric.includes(i.kind)?'Numerischer SPS-Typ':i.kind==='StatusField'?'BOOL oder ENUM':i.kind==='Table'?'ARRAY':i.kind==='Histogram'?'ARRAY numerischer Werte':'BOOL, Zahl oder Text'
  if(expected){binding.placeholder=expected;el(data,'small','Variable erwartet: '+expected,'fieldHint')}
  if(i.kind==='StatusField'){
   field(data,'Statusnamen (optional)','statusLabels').placeholder='0=Aus, 1=Bereit, 2=Störung'
@@ -2367,16 +2396,26 @@ function inspect(){
  pick.addEventListener('change',()=>{i.options=db.lists?.[i.listname]||{};draw();inspect()})
  for(const [k,v] of Object.entries(i.options||{}))field(data,'Wert '+k,k,'',null,i.options)
  }
- if(['Button','PushSwitch','RotarySwitch'].includes(i.kind)){
+ if(i.kind==='Histogram'){
+  field(data,'Erster Index','start',1)
+  field(data,'Werte (max. 1000)','sampleCount',db.constants?.cgvlparam_temphistomaxarr??288).max=1000
+  field(data,'Einheit','unit','°C')
+ }
+ if(['Button','PushSwitch','RotarySwitch','DipSwitch'].includes(i.kind)){
   const designs=Object.keys(controlDesigns).filter(name=>(controlDesigns[name]==='PushSwitch')===(i.kind==='PushSwitch'))
   field(data,'Design','design',i.kind==='RotarySwitch'?'Drehschalter':'',['',...designs])
   field(data,'Rückmeldung','feedback','','bind').placeholder='Optional · BOOL'
+ }
+ if(i.kind==='SignalLamp')field(data,'Lampengröße %','lampSize',95).max=100
+ if(['Button','PushSwitch','RotarySwitch','DipSwitch','SignalLamp','StatusField','DigitalDisplay'].includes(i.kind)){
   field(data,'Beschriftung anzeigen','showControlLabel',true)
-  field(data,'Zustandstext anzeigen','showFeedback',false)
+  field(data,'Zustandstext anzeigen','showFeedback',['SignalLamp','StatusField','DigitalDisplay'].includes(i.kind))
+  if(i.kind!=='DigitalDisplay'){
   field(data,'Text bei TRUE','feedbackOn','Ein')
   field(data,'Text bei FALSE','feedbackOff','Aus')
-  field(data,'Text ohne Rückmeldung','feedbackUnknown','Keine Rückmeldung')
-  field(data,'Schalter ausrichten','controlAlign','Mitte',['Links','Mitte','Rechts'])
+  field(data,'Text ohne Rückmeldung','feedbackUnknown',i.kind==='SignalLamp'?'—':'Keine Rückmeldung')
+  }
+  field(data,['SignalLamp','StatusField','DigitalDisplay'].includes(i.kind)?'Anzeige ausrichten':'Schalter ausrichten','controlAlign','Mitte',['Links','Mitte','Rechts'])
  }
  if(i.command)field(data,'Schaltvariable','command','','bind')
  if(i.kind==='Table'){
@@ -2394,6 +2433,7 @@ function inspect(){
   for(const param of declared){
    const input=field(container,param.name,param.name,'','bind',args)
    input.title=param.direction+' '+iecType(param.type,param.dims)
+   el(container,'small',input.title,'fieldHint')
    const check=el(container,'small','','binding-check')
    const update=()=>{
     const verdict=checkFrameBinding(param,input.value,page)

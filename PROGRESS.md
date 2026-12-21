@@ -1,5 +1,20 @@
 # Übergabe an Sol Mittel
 
+## Nachprüfung nach 0.1.5 · Issues 11–15
+
+Die neun Tests test_editor_bindings, test_routes, test_projects, test_instruments, test_actuator, test_building, test_runtime_input, test_table_colors und test_project_transfer liefen erfolgreich. Edge prüft im neuen Projekt auch Größenänderung, ausgeblendeten Zustand, dynamische Texte und die drei ergänzten Grundelemente. ADS-Ziele waren simuliert. Die vier TwinCAT-2-Ports sind im Editor und Backend zugelassen. Symbolupload, Lesen und Schreiben auf einem realen TwinCAT-2-Ziel bleiben als Gerätetest offen.
+
+### Aufbau ohne Import
+
+Der lokale Vergleich der Elementtypen mit dem Werkzeugkatalog und der Laufzeit ergibt noch keine vollständige Funktionsgleichheit. Der Katalog bietet jetzt auch Array-Verlauf, Kippschalter und Potentiometer (als Schieberegler). Abgerundete Rechtecke entstehen über den Eckradius. Freie Polygone und echte Elementgruppen sind als eigenständige Werkzeuge offen. Eine Gruppenbox ersetzt keine gemeinsame Transformation.
+
+Vor der vollständigen Abnahme folgende Aufgaben in einem leeren Projekt ohne spezielle Seiten- oder Variablennamen prüfen und umsetzen.
+
+1. Schnellzugriff mit frei zugeordneten Kategorien, Status, Detail-Frame und Rückkehr. In studio.js hängen floorOverview, quickControls und Teile von paint an Importkonventionen.
+2. Lokale Variablen und geordnete Aktionen im Inspektor anlegen. Mit einer Betätigung Index setzen und Detailansicht öffnen. applyLocalActions wertet importierte Folgen aus, der Inspektor bietet bisher eine Einzelaktion.
+3. Zellvorlagen für Tabellen frei anlegen und bearbeiten. Eigene Textlisten, Statusfarben und Schaltflächen je Zeile mit korrektem Index testen. Vorhandene importierte Zellen auswählen zu können reicht dafür nicht.
+4. Danach als eigenständiges Projekt exportieren, neu importieren und im LAN mit simulierten Werten gegen die Referenzabläufe prüfen. Die bestehende Planung 4F bleibt erhalten.
+
 ## Hier fortsetzen
 
 **Nächste Aufgabe 4F · Werkzeugpakete.** Den bisherigen Import einzelner Vorlagen um zusammengesetzte Komponenten, typisierte Parameter und DUT-Abhängigkeiten erweitern. Validierung, Vorschau, Versionswechsel und Rückkehr zur vorherigen Version abnehmen. Geräteabnahmen zu 1 bis 3 sowie Leuchtrückmeldung und Tasterabbruch auf einem Touchgerät separat führen. Abnahmekriterien stehen in [PLAN](PLAN.md), [ROADMAP](ROADMAP.md) und [TESTING](TESTING.md).
