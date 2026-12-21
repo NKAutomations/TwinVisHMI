@@ -2,6 +2,10 @@
 
 ## Aktueller Einstieg
 
+### Runtime in Webseiten einbetten
+
+Der LAN-Viewer erlaubt die Einbettung allgemein. Der Editor behält seine bisherige Sperre. test_shared_frame.py prüft einen iframe zwischen zwei lokalen Webservern einschließlich zweier Schaltbefehle auf einem simulierten ADS-Ziel. test_viewer.py prüft die HTTP-Sicherheitsrichtlinie. Keine echte SPS geschaltet.
+
 ### W01 bis W06 · lokaler Stand nach 0.1.7
 
 [Arbeitsplan und Abnahmekriterien](WERKZEUGE.md) und Bedienwege in README.md. Die Änderungen liegen lokal vor.

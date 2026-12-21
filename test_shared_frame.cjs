@@ -1,7 +1,7 @@
 const {chromium,expect}=require('playwright/test')
 
 ;(async()=>{
- const [url,port]=process.argv.slice(2)
+ const [url,port,parentPort]=process.argv.slice(2)
  const browser=await chromium.launch({channel:'msedge',headless:true})
  try{
   const page=await browser.newPage({viewport:{width:1500,height:940}})
@@ -216,6 +216,19 @@ const {chromium,expect}=require('playwright/test')
   await expect(page.locator('#lanURL')).toHaveValue(/^http:/)
   await lan.goto(await page.locator('#lanURL').inputValue())
   await expect(lan.locator('header')).toBeHidden()
+  const embed=await browser.newPage()
+  const runtimeURL=await page.locator('#lanURL').inputValue()
+  await embed.goto('http://127.0.0.1:'+parentPort+'/')
+  await embed.locator('iframe').evaluate((frame,src)=>{frame.src=src;frame.style.cssText='width:1400px;height:900px'},runtimeURL)
+  const embedded=embed.frameLocator('iframe')
+  await expect(embedded.locator('#canvas>.Frame').first()).toBeVisible()
+  const embeddedButton=embedded.getByText('Freigabe',{exact:true})
+  for(let n=0;n<2;n++){
+   const toggle=embed.waitForResponse(r=>r.url().includes('/ads/toggle'))
+   await embeddedButton.click()
+   expect((await (await toggle).json()).verified).toBe(true)
+  }
+  await embed.close()
   await expect(lan.locator('.Polygon polygon')).toHaveAttribute('points','20,20 100,0 80,100 0,90')
   await expect(lan.locator('#canvas>.Frame .Label').filter({hasText:'Umluft'})).toHaveCount(1)
   const detail=lan.locator('#canvas>.Frame').filter({has:lan.getByText('Freigabe',{exact:true})})

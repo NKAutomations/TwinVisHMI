@@ -13,6 +13,8 @@ STUDIO_PROTOCOL=4
 STUDIO_VERSION=(root/'VERSION').read_text(encoding='ascii').strip()
 projects.bootstrap(data)
 class Studio(BaseHTTPRequestHandler):
+    frame_policy = "frame-ancestors 'none'; "
+
     def quit_studio(self):
         service=getattr(self.server,'network_services',None)
         try:
@@ -41,7 +43,7 @@ class Studio(BaseHTTPRequestHandler):
         self.send_header('Content-Length',str(len(body)))
         self.send_header('Cache-Control','no-store')
         self.send_header('X-Content-Type-Options','nosniff')
-        self.send_header('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'")
+        self.send_header('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; "+self.frame_policy+"object-src 'none'")
         try:
             self.end_headers()
             self.wfile.write(body)

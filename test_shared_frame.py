@@ -3,6 +3,7 @@ import struct
 import subprocess
 import tempfile
 import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
 
@@ -22,6 +23,13 @@ class ServiceTarget(Fixture):
             return
         super().write(group,offset,payload)
 
+class EmbedPage(BaseHTTPRequestHandler):
+    def do_GET(self):
+        body=b'<!doctype html><iframe></iframe>'
+        self.send_response(200)
+        self.send_header('Content-Length',str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
 with tempfile.TemporaryDirectory() as temp:
     data = Path(temp)
@@ -50,7 +58,12 @@ with tempfile.TemporaryDirectory() as temp:
     with patch.object(server, 'data', data), patch.object(ads, 'gateway', gateway), patch.object(ads, 'DATA', data), patch.object(viewer, 'read_feed', read_feed), server.ThreadingHTTPServer(('127.0.0.1', 0), server.Studio) as app:
         threading.Thread(target=app.serve_forever, daemon=True).start()
         try:
-            subprocess.run(['node', 'test_shared_frame.cjs', f'http://127.0.0.1:{app.server_port}', str(port)], check=True)
+            with ThreadingHTTPServer(('127.0.0.1',0),EmbedPage) as parent:
+                threading.Thread(target=parent.serve_forever,daemon=True).start()
+                try:
+                    subprocess.run(['node', 'test_shared_frame.cjs', f'http://127.0.0.1:{app.server_port}', str(port), str(parent.server_port)], check=True)
+                finally:
+                    parent.shutdown()
             assert [fixture.values[f'{ROOT}[{i}].Enabled'] for i in (1, 2, 3)] == [False, True, False]
             assert [fixture.values[f'{ROOT}[{i}].Setpoint'] for i in (1, 2, 3)] == [20, 20, 35]
             assert [fixture.values['GVL_Demo.'+key] for key in ('Hour','Minute','Active','Reset','Messages[2].Ack')]==[23,59,True,False,False]

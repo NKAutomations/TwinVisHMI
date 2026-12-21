@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.9
+
+- Die LAN-Runtime kann in Webseiten wie Lovelace eingebettet werden.
+- Einbettung und Schaltbefehle mit simuliertem ADS getestet.
+
 ## 0.1.8
 
 - Überarbeitete Werkzeugeigenschaften, Mehrfachauswahl und anpassbare Beschriftungen.

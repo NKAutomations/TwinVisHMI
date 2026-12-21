@@ -1,5 +1,7 @@
 # TwinVis Studio
 
+Die LAN-Runtime kann in Webseiten eingebettet werden, etwa mit einer iframe-Karte in Lovelace. Verwende die im Editor angezeigte LAN-Adresse. Wenn Bedienung aktiviert ist, kann auch die eingebettete Runtime schalten. Jede erreichbare Webseite kann die Runtime einbetten. Bei HTTPS muss auch die Runtime per HTTPS erreichbar sein, damit der Browser sie lädt.
+
 TwinVis Studio ist ein Windows-Editor für TwinCAT-HMIs. Die fertige Visualisierung läuft im Browser, im Vollbild oder im lokalen Netz.
 
 [Windows-Paket unter GitHub Releases](https://github.com/NKAutomations/TwinVisHMI/releases/latest) · [Changelog](CHANGELOG.md)

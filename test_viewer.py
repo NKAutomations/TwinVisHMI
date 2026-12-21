@@ -8,6 +8,10 @@ with viewer.create('127.0.0.1',0,'test') as server:
             r=c.getresponse()
             assert r.status==code
             body=r.read()
+            policy=r.getheader('Content-Security-Policy')
+            if code==200:
+                assert "frame-ancestors 'none'" not in policy
+                assert "object-src 'none'" in policy
             assert b'STSnippet' not in body
             if path=='/types.json':assert b'roots' not in body and b'constants' in body
             c.close()

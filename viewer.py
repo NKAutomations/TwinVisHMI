@@ -24,6 +24,8 @@ def local_ipv4(prompt=True):
     return input('Lokale IPv4 des Windows-PCs'+(' ('+', '.join(private)+')' if private else '')+': ').strip()
 
 class Viewer(Studio):
+    frame_policy = ''
+
     def role(self):
         credential=self.headers.get('Authorization','')
         if self.server.accounts:
