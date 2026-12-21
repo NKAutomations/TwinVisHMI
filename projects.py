@@ -55,7 +55,8 @@ def publish(folder,revision,start):
     current=document(folder)
     if type(revision)!=int or revision!=current['revision']:raise ValueError('Bitte zuerst den aktuellen Stand speichern')
     if not any(page['name']==start for page in current['pages']):raise ValueError('Startseite fehlt')
-    release=dict(revision=revision,start=start,pages=current['pages'],settings={'theme':current.get('settings',{}).get('theme','Modern')})
+    settings=current.get('settings',{})
+    release=dict(revision=revision,start=start,pages=current['pages'],settings={'theme':settings.get('theme','Modern'),'localVariables':settings.get('localVariables',[]),'textLists':settings.get('textLists',[])})
     atomic(folder/'published.json',release)
     return dict(revision=revision,start=start)
 

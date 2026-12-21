@@ -3,17 +3,19 @@ import re
 from collections import defaultdict
 
 from ads import PATH
-from operation import BLIND_COMMANDS, POSITION, pattern
+from operation import BLIND_COMMANDS, POSITION, expand_local_indices, pattern
 
 DIRECT=('bind','captionPath','namePath','feedback','targetValue','fault','boost','moving','command','setpoint','movingUp','movingDown',*BLIND_COMMANDS)
 CONDITIONS=('activeWhen','hidden','disabledWhen')
 PROPERTIES=('1999528970','401380312','654395497')
-REFERENCE=re.compile(r'\.?[a-z_]\w*(?:\[[^\[\]]+\]|\.\w+)*',re.I)
+REFERENCE=re.compile(r'(?<![$\w])\.?[a-z_]\w*(?:\[[^\[\]]+\]|\.\w+)*',re.I)
 LITERALS={'false','true','not','and','or'}
 
 
 class PublishedReads:
-    def __init__(self,pages,constants):
+    def __init__(self,pages,constants,*,roots=(),local_variables=()):
+        self.roots=roots
+        self.local_indices={entry["id"].lower() for entry in local_variables if entry.get("type") in ("INT","DINT")}
         self.pages={page['name']:page for page in pages}
         self.constants={key.lower():value for key,value in constants.items()}
         self.exact=set()
@@ -38,6 +40,10 @@ class PublishedReads:
     def add(self,path,rows=None):
         path=str(path or '').lower().lstrip('.')
         if not path or path in LITERALS or path in self.constants:
+            return
+        if '$' in path:
+            for concrete in expand_local_indices(path,self.roots,self.local_indices):
+                self.add(concrete,rows)
             return
         if PATH.fullmatch(path):
             self.exact.add(path)
@@ -96,6 +102,12 @@ class PublishedReads:
                 self.add(path,row_limit)
             for field in DIRECT:
                 add_item_path(self.resolve(item.get(field),scope))
+            if item['kind']=='PageMenu':
+                for link in item.get('links',[]):
+                    add_item_path(self.resolve(link.get('feedback'),scope))
+            for action in item.get('hmiActions',[]):
+                if action.get('kind')=='Wert setzen' and action.get('sourceMode')=='Variable':
+                    add_item_path(self.resolve(action.get('source'),scope))
             for name,value in item.get('actions',[]):
                 if name=='InputBoxVariable':
                     add_item_path(self.resolve(value,scope))

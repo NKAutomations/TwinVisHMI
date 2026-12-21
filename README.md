@@ -139,3 +139,32 @@ Wähle unter **Werkzeuge → Anzeigen** die Signallampe. Verknüpfe in **Datenbi
 Schalte **Zustandstext anzeigen** aus, wenn die Leuchte allein genügen soll. Über **B** und **H** vergrößerst du die Fläche. **Lampengröße %** regelt den Anteil des freien Platzes im Element.
 
 Für bereits gespeicherte Messreihen wähle **Grundelemente → Array-Verlauf**. Verknüpfe den Arraynamen ohne Index und stelle ersten Index, Anzahl und Einheit ein. Für einzelne fortlaufende Messwerte verwende **Trend**.
+
+### Tabellenschalter, Textlisten und Komponenten
+
+Unter **Tabellenspalten** lassen sich sichtbare Felder beschriften und sortieren. Das Zellwerkzeug **Umschalter** schaltet das BOOL der jeweiligen Zeile. Der **Zeilenindex** bleibt dabei unverändert. Laufzeit-Schreibrechte und die veröffentlichten Zeilengrenzen gelten auch für diese Schalter. **Zahleneingabe** schreibt innerhalb des konfigurierten Zellminimums und Zellmaximums. Unter **Zelltextliste** kann eine Anzeigespalte ganzzahlige Werte als Text darstellen.
+
+Unter **Datentypen → Projekttextlisten** eine Liste aus Ganzzahlwerten und Texten anlegen. Ein Auswahlelement oder Statusfeld verwendet die Liste über **Projekttextliste**. Beispielwerte sind -1=Service, 0=Aus und 20=Normal.
+
+**Werkzeug importieren** akzeptiert auch deklarative Komponenten mit Schema 2. Die Komponente wird beim ersten Einfügen als Frame-Seite unter **Komponenten** angelegt. Weitere Instanzen derselben Version verwenden diese Seite. Schnittstellenparameter am eingefügten Frame verdrahten. Projektdateien übertragen die erzeugte Frame-Seite und die Werkzeugdefinition.
+
+~~~json
+{
+  "schema": 2,
+  "id": "geraeteschild",
+  "version": "1.0.0",
+  "name": "Geräteschild",
+  "component": {
+    "width": 170,
+    "height": 70,
+    "parameters": [
+      {"name": "Titel", "type": "STRING", "direction": "INPUT"}
+    ],
+    "elements": [
+      {"kind": "Label", "x": 0, "y": 0, "w": 170, "h": 70, "text": "%s", "bind": "Titel"}
+    ]
+  }
+}
+~~~
+
+Das Paket unterstützt eine Komponentenseite und die Richtungen INPUT und IN_OUT. Verwendete DUTs müssen im Projekt verfügbar sein. Jede Paketversion erhält ihre eigene Frame-Seite. Am eingefügten Frame unter **Paketversion** eine installierte Version auswählen. Bei identischer Schnittstelle bleiben die Bindungen beim Wechsel und bei der Rückkehr zur vorherigen Version erhalten.

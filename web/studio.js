@@ -187,7 +187,11 @@ function showPath(){
 }
 function select(i,extend=false){
  if(!extend)selection.clear()
- if(i){if(extend&&selection.has(i))selection.delete(i);else selection.add(i)}
+ if(i){
+  const members=i.groupId?page.items.filter(item=>item.groupId===i.groupId):[i]
+  const remove=extend&&selection.has(i)
+  for(const item of members)if(remove)selection.delete(item);else selection.add(item)
+ }
  selected=[...selection].at(-1);bindKey='bind';bindObj=null
  inspect();handles()
  if(pane==='layers')list()
@@ -208,6 +212,19 @@ function historyStep(from,to){
   pages=old.pages;settings.pageFolders=old.folders;tabs.length=0;dirty=true
   openPage(pages.find(candidate=>candidate.name===focusId)||pages[0])
   return
+ }
+ if(i==='tools'){
+  to.push([structuredClone(settings.tools||[]),i]);settings.tools=old
+  dirty=true;list();return
+ }
+ if(i==='textLists'){
+  to.push([structuredClone(settings.textLists||[]),i])
+  settings.textLists=old
+  dirty=true;list();draw();inspect();return
+ }
+ if(i==='localVariables'){
+  to.push([structuredClone(localDefinitions()),i]);settings.localVariables=old
+  dirty=true;list();draw();inspect();return
  }
  if(i==='theme'){
   to.push([settings.theme,'theme'])
@@ -235,6 +252,7 @@ function changePageName(removePage=false){
   if(item.targets)item.targets=item.targets.map(target=>target===current?name:target)
   for(const entry of [...(item.tabs||[]),...(item.links||[])])if(entry.target===current)entry.target=name
   if(item.destination===current)item.destination=name
+  for(const action of item.hmiActions||[])if(action.destination===current)action.destination=name
   for(const entry of item.actions||[])if(entry[0]==='Assign33'&&entry[1]===current)entry[1]=name
  }
  if(removePage)pages=pages.filter(p=>p!==page)
@@ -341,26 +359,72 @@ $('new').onclick=()=>{
 }
 const controlDesigns={Drehschalter:'RotarySwitch',Wippschalter:'Button',Drucktaster:'PushSwitch',Leuchttaster:'PushSwitch'}
 const instrumentKinds=['Gauge','BarGauge','Level']
-Object.assign(kinds,{Histogram:'Array-Verlauf',DipSwitch:'Kippschalter',Potentiometer360:'Potentiometer',RotarySwitch:'Drehschalter',Gauge:'Rundinstrument',SignalLamp:'Signallampe',StatusField:'Statusfeld',DigitalDisplay:'Digitalanzeige',BarGauge:'Balkenanzeige',Level:'Füllstand',Drawer:'Klapppanel',TabControl:'Register',PageMenu:'Seitenmenü',Thermostat:'Thermostat',Blind:'Jalousie',Trend:'Trend'})
+Object.assign(kinds,{Polygon:'Polygon',Histogram:'Array-Verlauf',DipSwitch:'Kippschalter',Potentiometer360:'Potentiometer',RotarySwitch:'Drehschalter',Gauge:'Rundinstrument',SignalLamp:'Signallampe',StatusField:'Statusfeld',DigitalDisplay:'Digitalanzeige',BarGauge:'Balkenanzeige',Level:'Füllstand',Drawer:'Klapppanel',TabControl:'Register',PageMenu:'Seitenmenü',Thermostat:'Thermostat',Blind:'Jalousie',Trend:'Trend'})
 function applyTheme(){
  document.body.dataset.theme=themes.includes(settings.theme)?settings.theme:'Modern'
  $('projectTheme').value=document.body.dataset.theme
 }
+function findComponentPage(preset){
+ return pages.find(candidate=>candidate.toolPackage?.id===preset.id&&candidate.toolPackage?.version===preset.version)
+}
+function insertComponentPage(preset){
+ const existing=findComponentPage(preset)
+ if(existing)return existing
+ const component=preset.component
+ const stem=preset.name+' '+preset.version
+ let name=stem,suffix=1
+ while(pages.some(candidate=>candidate.name===name))name=stem+' ('+(++suffix)+')'
+ const {width,height,ports,items}=component
+ const componentPage={
+  name,w:width,h:height,folder:'Komponenten',toolPackage:{id:preset.id,version:preset.version},
+  interface:structuredClone(ports),
+  interfaceSource:['INPUT','IN_OUT'].filter(direction=>ports.some(port=>port.direction===direction)).map(direction=>
+   'VAR_'+direction+'\n'+ports.filter(port=>port.direction===direction).map(port=>'    '+port.name+' : '+port.type+';').join('\n')+'\nEND_VAR').join('\n'),
+  items:items.map(item=>({...structuredClone(item),id:crypto.randomUUID()}))
+ }
+ pages.push(componentPage)
+ return componentPage
+}
+function changeComponentVersion(item,current,tool){
+ const oldPorts=pageInterface(current)
+ const existing=findComponentPage(tool)
+ const newPorts=existing?pageInterface(existing):tool.component.ports
+ const signature=ports=>ports.map(port=>JSON.stringify([port.name,port.type,port.direction,port.dims||[]])).sort().join('|')
+ if(signature(oldPorts)!==signature(newPorts)){
+  status('Diese Version hat eine andere Schnittstelle. Neue Instanz einfügen und Parameter verbinden.')
+  return
+ }
+ const nextItems=existing?.items||tool.component.items
+ const currentKinds=current.items.map(element=>element.kind).join(', ')
+ const nextKinds=nextItems.map(element=>element.kind).join(', ')
+ const width=existing?.w??tool.component.width,height=existing?.h??tool.component.height
+ if(!confirm(current.toolPackage.version+' → '+tool.version+'\n'+current.w+' × '+current.h+' → '+width+' × '+height+'\n'+currentKinds+' → '+nextKinds))return
+ rememberPages()
+ item.targets=[insertComponentPage(tool).name]
+ item.toolVersion=tool.version
+ inspect();draw();list()
+}
 function add(kind,x,y,preset=null,binding=''){
  const kindSize={Histogram:[420,200],SignalLamp:[180,140],Gauge:[280,230],BarGauge:[300,104],Level:[170,265],Drawer:[360,250],TabControl:[480,300],Table:[420,300],Blind:[240,220],Thermostat:[260,145],Trend:[410,230],PageMenu:[280,180]}
  const [defaultWidth,defaultHeight]=kindSize[kind]||[220,60]
- snapshot()
- const w=Math.min(page.w,defaultWidth),h=Math.min(page.h,defaultHeight)
+ const component=preset?.component
+ let componentPage
+ if(component&&!findComponentPage(preset))rememberPages()
+ else snapshot()
+ if(component)componentPage=insertComponentPage(preset)
+ const w=Math.min(page.w,component?.width??defaultWidth),h=Math.min(page.h,component?.height??defaultHeight)
  const i={id:crypto.randomUUID(),kind,x:x??Math.round((page.w-w)/2),y:y??Math.round((page.h-h)/2),w,h,text:['Table','Frame','Image'].includes(kind)?'':kinds[kind],bind:'',size:18,targets:[],args:{},start:1,count:8,index:''}
  if(kind==='Histogram')Object.assign(i,{sampleCount:100,unit:''})
  if(kind==='DipSwitch')i.design='Wippschalter'
  if(kind==='Button'||kind==='Checkbox'||kind==='DipSwitch')i.event='Umschalten'
  if(kind==='TabControl')i.tabs=[]
  if(kind==='PageMenu')i.links=[]
+ if(kind==='Polygon')i.points=[[50,0],[100,100],[0,100]]
  if(preset){
   Object.assign(i,structuredClone(preset.config))
   i.text=preset.name;i.toolVersion=preset.version
  }
+ if(componentPage)i.targets=[componentPage.name]
  if(binding)i.bind=binding
  page.items.push(i);select(i);draw()
 }
@@ -378,6 +442,36 @@ function showPane(k,toggle=false){
  if(k==='runtimePane'){renderReleasePicker();void loadRelease();void updateNetwork()}
 }
 for(const k of Object.keys(paneLabels))$(k).onclick=()=>showPane(k,true)
+const localDefinitions=()=>settings.localVariables||[]
+const localReference=variable=>'$'+variable.id
+const localDefinition=key=>localDefinitions().find(variable=>localReference(variable)===key)
+function editLocalVariable(variable){
+ const name=prompt('Name der HMI-Variable',variable?.name||'')?.trim()
+ if(name===undefined)return
+ if(!/^[A-Za-z_]\w*$/.test(name)||localDefinitions().some(entry=>entry!==variable&&entry.name.toLowerCase()===name.toLowerCase())){
+  status('Eindeutigen Variablennamen ohne Leerzeichen eingeben');return
+ }
+ const type=prompt('Datentyp (BOOL, INT, DINT, REAL, STRING)',variable?.type||'INT')?.trim().toUpperCase()
+ if(type===undefined)return
+ if(!['BOOL','INT','DINT','REAL','STRING'].includes(type)){status('Datentyp prüfen');return}
+ const input=prompt('Startwert',String(variable?.initial??(type==='STRING'?'':type==='BOOL'?false:0)))
+ if(input===null)return
+ let initial=input
+ if(type==='BOOL'){
+  if(!/^(true|false)$/i.test(input.trim())){status('BOOL erwartet TRUE oder FALSE');return}
+  initial=input.trim().toLowerCase()==='true'
+ }else if(type!=='STRING'){
+  initial=Number(input)
+  const bounds=type==='INT'?[-32768,32767]:[-2147483648,2147483647]
+  if(!input.trim()||!Number.isFinite(initial)||(type!=='REAL'&&(!Number.isInteger(initial)||initial<bounds[0]||initial>bounds[1]))){
+   status('Startwert passt nicht zum Datentyp');return
+  }
+ }
+ const entry={id:variable?.id||'local_'+crypto.randomUUID().replaceAll('-',''),name,type,initial}
+ rememberEdit([structuredClone(localDefinitions()),'localVariables'])
+ settings.localVariables=[...localDefinitions().filter(item=>item!==variable),entry]
+ list();draw()
+}
 function list(){
  if(preview)return
  const root=rootList,q=$('filter').value.toLowerCase();root.replaceChildren()
@@ -464,12 +558,38 @@ function list(){
    if(!file||file.size>128000)throw Error('Eine .tvtool-Datei bis 128 KB auswählen.')
    const tool=readWidget(JSON.parse(await file.text()))
    if(library().some(entry=>entry.id===tool.id&&entry.version===tool.version))throw Error('Diese Werkzeugversion ist bereits vorhanden.')
-   settings.tools=[...(settings.tools||[]),tool];dirty=true
+   if(tool.component){
+    const builtin=new Set(['BOOL','INT','UINT','DINT','UDINT','REAL','LREAL','TIME','STRING','WSTRING'])
+    const known=new Set([...builtin,...Object.keys(db.dut||{}),...Object.keys(db.types||{})].map(name=>name.toLowerCase()))
+    const missing=tool.component.ports.find(port=>!known.has(port.type.toLowerCase()))
+    if(missing)throw Error('Datentyp fehlt · '+missing.type)
+    if(!confirm(tool.name+' '+tool.version+' · '+tool.component.items.length+' Elemente · '+tool.component.ports.length+' Parameter importieren?'))return
+   }
+   rememberEdit([structuredClone(settings.tools||[]),'tools'])
+   settings.tools=[...(settings.tools||[]),tool]
    status(tool.name+' importiert · zum Übernehmen speichern')
-   list()
+   list();inspect()
   }catch(error){status(error.message)}
  }
  return
+ }
+ const locals=el(root,'section')
+ el(locals,'div','HMI lokal','group')
+ btn(locals,'HMI-Variable anlegen',()=>editLocalVariable())
+ for(const variable of localDefinitions()){
+  if(!variable.name.toLowerCase().includes(q))continue
+  const row=el(locals,'div','','pair')
+  btn(row,variable.name+' · '+variable.type,()=>choose(localReference(variable)))
+  btn(row,variable.name+' bearbeiten',()=>editLocalVariable(variable))
+  btn(locals,variable.name+' löschen',()=>{
+   const ref=localReference(variable)
+   const usages=pages.filter(candidate=>JSON.stringify(candidate).includes(ref)).map(candidate=>candidate.name)
+   if(usages.length){status('Variable wird verwendet · '+usages.join(', '));return}
+   if(!confirm(variable.name+' löschen?'))return
+   rememberEdit([structuredClone(localDefinitions()),'localVariables'])
+   settings.localVariables=localDefinitions().filter(item=>item!==variable)
+   list();draw()
+  })
  }
  if(!live&&!db.roots.length){
   el(root,'p','Verbinde eine SPS, um den Variablenbaum zu laden.','fieldHint')
@@ -666,7 +786,7 @@ function bindingDrag(button,path,type){
  button.ondragstart=e=>e.dataTransfer.setData('text/twinvis-binding',JSON.stringify({path,type}))
 }
 function resolve(path,args){
- let s=(path||'').trim().replace(/(?<![.\w])\w+/g,k=>{const key=Object.keys(args).find(a=>a.toLowerCase()===k.toLowerCase());return key===undefined?k:args[key]})
+ let s=(path||'').trim().replace(/(?<![$.\w])\w+/g,k=>{const key=Object.keys(args).find(a=>a.toLowerCase()===k.toLowerCase());return key===undefined?k:args[key]})
  for(let i=0;i<8;i++){
  const next=s.replace(/\[([^\[\]]+)\]/g,(_,k)=>'['+(k.split(',').map(part=>{const token=part.trim();return db.constants?.[token.toLowerCase()]??valueAt(token)??token}).join(','))+']')
  if(next===s)break
@@ -677,7 +797,7 @@ function resolve(path,args){
 const labels=['Erdgeschoss','Obergeschoss','Taster','Jalousien','Dimmer','Relais','Heizung','Aktoren','Funktionen','Smart','Parameter']
 values.set('GVL_Visu.iAktrSelectRelais',1)
 for(const p of pages)for(const i of p.items){
- if(i.index&&i.indexMode!=='ADS')values.set(i.index,i.start??1)
+ if(i.index&&!i.index.startsWith('$')&&i.indexMode!=='ADS')values.set(i.index,i.start??1)
  if(/Ausblenden$/i.test(i.hidden))values.set(i.hidden,true)
 }
 
@@ -788,6 +908,7 @@ const dependencies=new Set()
 const tableDependencies=new Map()
 function valueAt(key, observed=dependencies){
  if(!key)return undefined
+ if(key.startsWith('$'))return localDefinition(key)?values.get(key)??localDefinition(key).initial:undefined
  if(values.has(key)&&(!live||localPaths.has(key)))return values.get(key)
  if(live&&symbolPattern.test(key)){
  observed.add(key)
@@ -849,6 +970,7 @@ function writeNotice(message){
  clearTimeout(writeNoticeTimer);writeNoticeTimer=setTimeout(()=>notice.remove(),4500)
 }
 async function submitValue(key,val,operation='write'){
+ if(key?.startsWith('$'))return
  if(!live){
   if(production){writeNotice('Keine ADS-Verbindung für diese HMI');return}
   if(operation==='pulse'){status(key+' · Impuls simuliert');return}
@@ -991,7 +1113,7 @@ function condition(expr,args){
  }
  }
  if(/^not\s+/i.test(s))return !condition(s.slice(4),args)
- const m=s.match(/^([\w.[\]]+)\s*(<>|=|>=|<=|>|<)\s*(-?\d+|true|false)$/i)
+ const m=s.match(/^([$\w.[\]]+)\s*(<>|=|>=|<=|>|<)\s*(-?\d+|true|false)$/i)
  if(m){
  const a=Number(valueAt(resolve(m[1],args))??1),b=Number(m[3].toLowerCase().replace('true','1').replace('false','0'))
  return {'<>':a!==b,'=':a===b,'>':a>b,'<':a<b,'>=':a>=b,'<=':a<=b}[m[2]]
@@ -1259,8 +1381,8 @@ function tableColorFields(item){
 }
 function table(box,i,key,args,p){
  const index=resolve(i.index,args)
- const adsIndex=live&&i.indexMode==='ADS'
- const selectedIndex=index?(adsIndex?valueAt(index):values.get(index)??i.start??1):undefined
+ const adsIndex=live&&!index.startsWith('$')&&i.indexMode==='ADS'
+ const selectedIndex=index?(adsIndex||index.startsWith('$')?valueAt(index):values.get(index)??i.start??1):undefined
  const templates=p.items.filter(t=>t.tableOwner===i.id)
  let cols=i.columns?i.columns.split(',').map(s=>s.trim()).filter(Boolean):[...new Set(Object.values(i.props||{}).filter(x=>x.startsWith(i.bind+'[INDEX].')).map(x=>x.split('[INDEX].')[1]).filter(x=>/^\w+$/.test(x)))]
  const titles={sName:'Name',sState:'Status',bStatusError:'Fehler',bStatusEin:'Ein',sParamName:'Parameter',bStatusFahre:'Fahrt',iStatusZeitwegProz:'Pos. %',lrActTemp:'Ist °C',lrActHumi:'rF %',iStatusDimm:'Dimmung',bBewegungErkannt:'Bewegung',bFreigabeBewegung:'Freigabe',bBewegungTempOff:'Beweg. aus',bStatusBoost:'Boost',sText:'Meldung',sZeitstempel:'Zeit',sBereich:'Bereich',sMeldTxt:'Meldung',bParam_Bool:'Bool',tParam_Time:'Zeit',iParam_Int:'Int',lrParam_Lreal:'Real',diParam_Dint:'Dint',lrUniStatus1:'Wert 1',bUniStatus1:'Status 1'}
@@ -1285,27 +1407,69 @@ function table(box,i,key,args,p){
  const head=el(box,'div','','cols')
  head.style.gridTemplateColumns=width
  const short={bBewegungErkannt:'Beweg.',bBewegungTempOff:'Bew. aus'}
- for(const col of ['#',...cols])el(head,'span',relay&&short[col]||titles[col]||col).title=titles[col]||col
+ for(const col of ['#',...cols]){
+  const title=i.columnPresentation?.[col]?.title||titles[col]||col
+  el(head,'span',i.columnPresentation?.[col]?.title||relay&&short[col]||title).title=title
+ }
  }
  const rows=[]
+ const toggleColumn=column=>i.columnPresentation?.[column]?.control==='Umschalter'
+ const numericColumn=column=>i.columnPresentation?.[column]?.control==='Zahleneingabe'
+ const hasControls=cols.some(column=>toggleColumn(column)||numericColumn(column))
  for(let r=0;r<Math.min(2000,i.count||8);r++){
  const n=(i.start??1)+r
- const row=btn(box,'',async()=>{
+ const selectRow=async()=>{
  if(preview&&index){
  if(adsIndex){
   if(readOnlyPath(i.index,args))return
   const result=await submitValue(index,n)
   if(!result?.verified)return
- }else localSet(index,n)
+ }else{
+  if(index.startsWith('$')&&!['INT','DINT'].includes(localDefinition(index)?.type)){
+   status('Der Zeilenindex braucht eine lokale Ganzzahl');return
+  }
+  const limit=localDefinition(index)?.type==='INT'?32768:2147483648
+  if(index.startsWith('$')&&(!Number.isInteger(n)||n < -limit||n>=limit)){status('Zeilenindex liegt außerhalb des Datentyps');return}
+  localSet(index,n)
+ }
  draw();status(index+' = '+n+(adsIndex?' · ADS':live?' · lokale Auswahl':' · simuliert'))
  }
- },selectedIndex===n?'active':'')
+ }
+ const row=hasControls?el(box,'div','','tableControlRow'):btn(box,'',selectRow)
+ row.classList.toggle('active',selectedIndex===n)
  const names=cols.map(c=>key+'['+n+'].'+c)
  if(!cols.length)names.push(key+'['+n+']')
  row.style.gridTemplateColumns=width;row.title=names.join('\n')
- el(row,'span',String(n))
- for(const name of names){
- const cell=el(row,'span',cols.length?'—':name)
+ if(hasControls){
+  const selector=btn(row,String(n),selectRow,'rowSelector')
+  selector.disabled=!preview||!index
+  selector.setAttribute('aria-label','Zeile '+n+' auswählen')
+ }else el(row,'span',String(n))
+ for(const [columnIndex,name] of names.entries()){
+ const toggle=toggleColumn(cols[columnIndex])
+ if(numericColumn(cols[columnIndex])){
+  const column=i.columnPresentation[cols[columnIndex]]
+  const input=el(row,'input','','tableNumber')
+  input.type='number'
+  input.min=column.min??0
+  input.max=column.max??100
+  input.step='any'
+  input.title=name
+  input.setAttribute('aria-label',(column.title||cols[columnIndex])+' · Zeile '+n)
+  input.disabled=true
+  input.onchange=()=>{
+   if(input.value&&input.checkValidity()&&Number.isFinite(input.valueAsNumber))void submitValue(name,input.valueAsNumber)
+   else input.value=valueAt(name)??''
+  }
+  continue
+ }
+ const cell=toggle?btn(row,'—',()=>submitValue(name,null,'toggle'),'tableCellToggle'):el(row,'span',cols.length?'—':name)
+ if(toggle){
+  cell.title=name
+  cell.setAttribute('aria-label',(i.columnPresentation[cols[columnIndex]].title||cols[columnIndex])+' · Zeile '+n)
+  cell.disabled=true
+  continue
+ }
  const template=templates.find(t=>resolve(t.bind.replace('[INDEX]','['+n+']'),args)===name)
  if(template?.actions?.length&&preview){
  cell.className='editable';cell.title=name
@@ -1338,8 +1502,21 @@ function table(box,i,key,args,p){
  const paintCell=!messageColumn||cols[j]===messageColumn
  let v=valueAt(name,observed)
  if(!live&&(name.endsWith('.sName')||relay&&name.endsWith('.sState')))v??=db.labels?.[name.slice(0,name.lastIndexOf('.'))]
- if(typeof v==='number'&&!Number.isInteger(v))v=v.toFixed(2)
  const cell=row.children[1+j],column=cols[j]
+ const presentation=i.columnPresentation?.[column]
+ if(numericColumn(column)){
+  cell.disabled=!preview||!Number.isFinite(v)||readOnlyPath(i.bind,args)||!canWrite(name)
+  if(document.activeElement!==cell)cell.value=Number.isFinite(v)?v:''
+  return
+ }
+ const list=projectTextList(presentation?.textListId)
+ if(list&&Number.isInteger(v))v=list.entries[v]??'Unbekannt ('+v+')'
+ if(Number.isFinite(v)&&Number.isInteger(presentation?.decimals))v=v.toFixed(Math.min(8,Math.max(0,presentation.decimals)))
+ else if(typeof v==='number'&&!Number.isInteger(v))v=v.toFixed(2)
+ if(toggleColumn(column)){
+  cell.disabled=!preview||typeof v!=='boolean'||readOnlyPath(i.bind,args)||!canWrite(name)
+  cell.setAttribute('aria-pressed',String(v===true))
+ }
  cell.classList.toggle('plcColor',paintCell&&!!(color||fill))
  cell.style.backgroundColor=paintCell?fill:''
  cell.style.color=paintCell?(color||(fill&&contrastingText(fill))):''
@@ -1348,7 +1525,7 @@ function table(box,i,key,args,p){
   const power=/^(?:bStatusEin|Running|Enabled)$/i.test(column||'')
   cell.classList.add('stateCell')
   cell.dataset.state=v?(alert?'alert':'on'):'off'
-  cell.textContent=power?(v?'Ein':'Aus'):v?'✓':'–'
+  cell.textContent=presentation?.control==='Leuchte'?(v?'●':'○'):power?(v?'Ein':'Aus'):v?'✓':'–'
   cell.title=(titles[column]||column||name)+' · '+(v?'aktiv':'inaktiv')
  }else{
   cell.classList.remove('stateCell')
@@ -1440,7 +1617,51 @@ function numericInput(text){
  const scale={d:86400000,h:3600000,m:60000,s:1000,ms:1}
  return Math.round(parts.reduce((sum,p)=>sum+Number(p[1].replace(',','.'))*scale[p[2].toLowerCase()],0))
 }
+function runHmiActions(actions,args){
+ const updates=new Map()
+ let destination
+ for(const [index,action] of actions.entries()){
+  const fail=reason=>status('Aktion '+(index+1)+' · '+reason)
+  if(action.kind==='Seite öffnen'){
+   destination=pages.find(candidate=>candidate.name===action.destination)
+   if(!destination)return fail('Zielseite fehlt')
+   continue
+  }
+  const key=action.target
+  const definition=localDefinition(key)
+  if(!definition)return fail('HMI-Ziel fehlt')
+  const current=updates.has(key)?updates.get(key):valueAt(key)
+  let next
+  if(action.kind==='Invertieren'){
+   if(definition.type!=='BOOL')return fail('Invertieren erwartet BOOL')
+   next=!current
+  }else if(action.kind==='Wert setzen'){
+   if(action.sourceMode==='Variable'){
+    const source=resolve(action.source,args)
+    next=updates.has(source)?updates.get(source):valueAt(source)
+   }else if(definition.type==='STRING')next=action.source??''
+   else if(definition.type==='BOOL'){
+    if(!/^(true|false)$/i.test(action.source?.trim()||''))return fail('TRUE oder FALSE eingeben')
+    next=action.source.trim().toLowerCase()==='true'
+   }else if(action.source?.trim())next=Number(action.source)
+  }else return fail('Unbekannte Aktion')
+  const limit=definition.type==='INT'?32768:2147483648
+  const valid=definition.type==='STRING'?typeof next==='string':
+   definition.type==='BOOL'?typeof next==='boolean':
+   definition.type==='REAL'?Number.isFinite(next):
+   Number.isInteger(next)&&next>=-limit&&next<limit
+  if(!valid)return fail('Wert passt nicht zu '+definition.type)
+  updates.set(key,next)
+ }
+ for(const [key,value] of updates)localSet(key,value)
+ if(destination)openPage(destination)
+ else draw()
+}
 function interaction(box,i,key,args,parentPage){
+ if(i.hmiActions?.length){
+  if(i.event!=='Keine'&&!condition(i.disabledWhen,args))box.onclick=()=>runHmiActions(i.hmiActions,args)
+  return
+ }
  if(readOnlyPath(i.command||i.bind,args)&&!i.localActions?.length&&!action(i,'Assign33')&&i.event!=='Seite öffnen')return
  const dest=pages.find(p=>p.name===(i.event==='Seite öffnen'?i.destination:action(i,'Assign33')))
  if(i.event==='Keine'||condition(i.disabledWhen,args))return
@@ -1645,27 +1866,90 @@ function paint(parent,p,sx,sy,args,stack){
  box.style.fontSize=Math.max(7,Math.min(i.w*sx/((labels[n-1]?.length||1)*0.63),i.h*sy/3.5))+'px';box.textContent=labels[n-1]||'';box.classList.add('navbutton')
  if(action(i,'Assign33')===page.name)box.classList.add('current')
  }else paint(box,child,i.w*sx/child.w,i.h*sy/child.h,local,[...stack,child])
+ }else if(i.kind==='Polygon'&&Array.isArray(i.points)){
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+ svg.setAttribute('viewBox','0 0 100 100')
+ svg.setAttribute('preserveAspectRatio','none')
+ svg.setAttribute('aria-hidden','true')
+ svg.classList.add('polygonSurface')
+ const polygon=document.createElementNS(svg.namespaceURI,'polygon')
+ polygon.setAttribute('points',i.points.map(point=>point.join(',')).join(' '))
+ polygon.setAttribute('fill',i.fill||'#93c7c0')
+ polygon.setAttribute('stroke',i.stroke||'#365b69')
+ polygon.setAttribute('stroke-width',String(i.border??1))
+ polygon.setAttribute('vector-effect','non-scaling-stroke')
+ svg.append(polygon)
+ box.append(svg)
+ if(!preview&&original===selected&&selection.size===1&&stack.length===1){
+  for(const [index,[x,y]] of i.points.entries()){
+   const grip=el(box,'button','','polygonPoint')
+   grip.type='button'
+   grip.setAttribute('aria-label','Polygonpunkt '+(index+1))
+   const location=value=>'clamp(10px, '+value+'%, calc(100% - 10px))'
+   Object.assign(grip.style,{left:location(x),top:location(y)})
+   grip.onpointerdown=event=>{
+    if(event.button!==0)return
+    event.stopPropagation()
+    const {width,height}=svg.getBoundingClientRect()
+    if(!width||!height)return
+    let changed=false
+    drag(event,(dx,dy)=>{
+     if(!changed){
+      if(Math.hypot(dx,dy)<2)return
+      snapshot();changed=true
+     }
+     const next=[Math.min(100,Math.max(0,x+100*dx/width)),Math.min(100,Math.max(0,y+100*dy/height))]
+     original.points[index]=next
+     grip.style.left=location(next[0])
+     grip.style.top=location(next[1])
+     polygon.setAttribute('points',original.points.map(point=>point.join(',')).join(' '))
+    },()=>{if(changed){draw();inspect()}})
+   }
+  }
+ }
+ box.style.background='transparent'
+ box.style.border='0'
  }else if(i.kind==='PageMenu'){
  const menu=el(box,'nav','','pageMenu')
  menu.setAttribute('aria-label',i.text||'Seitenmenü')
  if(!i.links?.length)el(menu,'small','Menüeinträge in den Eigenschaften anlegen')
+ const categories=new Map()
  for(const link of i.links||[]){
-  const target=pages.find(candidate=>candidate.name===link.target)
-  const control=btn(menu,link.title||link.target||'Seite auswählen',()=>{
-   if(preview&&target){document.querySelector('header select').value=target.name;openPage(target)}
-  },target===page?'active':'')
-  control.disabled=!preview||!target
-  if(target===page)control.setAttribute('aria-current','page')
+  const category=link.category?.trim()||''
+  if(!categories.has(category))categories.set(category,[])
+  categories.get(category).push(link)
+ }
+ for(const [category,links] of categories){
+  if(category)el(menu,'strong',category,'quickCategory')
+  for(const link of links){
+   const target=pages.find(candidate=>candidate.name===link.target)
+   const source=p.items.find(item=>item.id===link.actionItem)
+   const actions=source?.hmiActions
+   const active=!link.actionItem&&target===page
+   const control=btn(menu,link.title||source?.text||link.target||'Seite auswählen',()=>{
+    if(!preview)return
+    if(source&&actions?.length){
+     if(source.event!=='Keine'&&!hidden(source,args)&&!condition(source.disabledWhen,args))runHmiActions(actions,args)
+    }else if(target&&!link.actionItem)openPage(target)
+   },active?'active':'')
+   control.disabled=!preview||(link.actionItem?!actions?.length||source.event==='Keine'||hidden(source,args)||condition(source.disabledWhen,args):!target)
+   if(active)control.setAttribute('aria-current','page')
+   if(link.feedback){
+    const value=valueAt(resolve(link.feedback,args))
+    const label=value===true?'Ein':value===false?'Aus':'Unbekannt'
+    el(control,'small',label,value===true?'quickStatus active':'quickStatus')
+   }
+  }
  }
  }else if(i.kind==='Thermostat')renderThermostat(box,i,key,args)
  else if(i.kind==='Blind')renderBlind(box,i,value,args)
  else if(i.kind==='Trend')renderTrend(box,i,key,value)
  else if(i.kind==='Table')table(box,i,key,args,p)
- else if(i.kind==='ComboBoxInteger'&&Object.keys(i.options||{}).length){
+ else if(i.kind==='ComboBoxInteger'&&(i.textListId||Object.keys(i.options||{}).length)){
  const select=el(box,'select')
  select.disabled=!preview||readOnlyPath(i.bind,args)||!canWrite(key)||condition(i.disabledWhen,args)
  el(select,'option','—').value=''
- for(const [id,title] of Object.entries(i.options))el(select,'option',title).value=id
+ for(const [id,title] of Object.entries(projectTextList(i.textListId)?.entries||i.options||{}))el(select,'option',title).value=id
  select.value=value??''
  select.onchange=async()=>{
  if(select.value!=='')await submitValue(key,Number(select.value))
@@ -1693,7 +1977,8 @@ function paint(parent,p,sx,sy,args,stack){
  }else if(i.kind==='StatusField'){
  const known=typeof value==='boolean'||Number.isFinite(value)
  const owner=describePath(i.bind||'',p)
- const members=i.statusLabels?i.statusLabels.split(/[,\n]/).map(pair=>{
+ const sharedList=projectTextList(i.textListId)
+ const members=sharedList?Object.entries(sharedList.entries).map(([number,label])=>[label,number]):i.statusLabels?i.statusLabels.split(/[,\n]/).map(pair=>{
   const [number,...parts]=pair.split('=')
   return [parts.join('=').trim(),number.trim()]
  }).filter(([label,number])=>label&&/^-?\d+$/.test(number)):owner.shape?.enum
@@ -1827,14 +2112,24 @@ desk.ondrop=e=>{
 }
 
 function snap(n){const step=$('snap').classList.contains('active')?8:1;return Math.round(n/step)*step}
+function selectionBounds(){
+ const items=[...selection]
+ const left=Math.min(...items.map(item=>item.x))
+ const top=Math.min(...items.map(item=>item.y))
+ return {x:left,y:top,w:Math.max(...items.map(item=>item.x+item.w))-left,h:Math.max(...items.map(item=>item.y+item.h))-top}
+}
+function groupedSelection(){
+ return selection.size>1&&selected?.groupId&&[...selection].every(item=>item.groupId===selected.groupId&&!item.locked)
+}
 function handles(){
  if(preview)return
  canvas.querySelectorAll('.handle').forEach(e=>e.remove())
  for(const b of canvas.querySelectorAll(':scope > .item'))b.classList.toggle('selected',selection.has(b.model))
- if(responsive(page)||!selected||selected.tableOwner||selected.locked||selection.size>1)return
+ if(responsive(page)||!selected||selected.tableOwner||selected.locked||selection.size>1&&!groupedSelection())return
+ const extent=selectionBounds()
  for(const [x,y,d] of [[0,0,'nw'],[.5,0,'n'],[1,0,'ne'],[1,.5,'e'],[1,1,'se'],[.5,1,'s'],[0,1,'sw'],[0,.5,'w']]){
  const h=el(canvas,'div','','handle')
- Object.assign(h.style,{cursor:d+'-resize',left:(selected.x+x*selected.w)*scale+'px',top:(selected.y+y*selected.h)*scale+'px'})
+ Object.assign(h.style,{cursor:d+'-resize',left:(extent.x+x*extent.w)*scale+'px',top:(extent.y+y*extent.h)*scale+'px'})
  h.onpointerdown=e=>move(e,selected,d)
  }
 }
@@ -1844,6 +2139,7 @@ function move(e,i,d=''){
  if(!selection.has(i)||i.locked)return
  const moving=new Set(selection)
  if(!d)for(const child of page.items)if(child.parent&&[...moving].some(item=>item.id===child.parent))moving.add(child)
+ const extent=d&&groupedSelection()?selectionBounds():null
  const initial=[...moving].filter(a=>!a.locked).map(a=>[a,{...a}])
  let moved=false
  drag(e,(dx,dy,m)=>{
@@ -1852,6 +2148,16 @@ function move(e,i,d=''){
  for(const [item,o] of initial){
  const x=dx/scale,y=dy/scale
  if(!d){item.x=snap(o.x+x);item.y=snap(o.y+y)}
+ if(extent){
+  const left=d.includes('w')?Math.min(extent.x+extent.w-2,snap(extent.x+x)):extent.x
+  const top=d.includes('n')?Math.min(extent.y+extent.h-2,snap(extent.y+y)):extent.y
+  const right=d.includes('e')?Math.max(extent.x+2,snap(extent.x+extent.w+x)):extent.x+extent.w
+  const bottom=d.includes('s')?Math.max(extent.y+2,snap(extent.y+extent.h+y)):extent.y+extent.h
+  const widthRatio=(right-left)/extent.w,heightRatio=(bottom-top)/extent.h
+  item.x=left+(o.x-extent.x)*widthRatio;item.y=top+(o.y-extent.y)*heightRatio
+  item.w=o.w*widthRatio;item.h=o.h*heightRatio
+  continue
+ }
  if(d.includes('e'))item.w=Math.max(2,snap(o.w+x))
  if(d.includes('s'))item.h=Math.max(2,snap(o.h+y))
  if(d.includes('w')){item.x=Math.min(o.x+o.w-2,snap(o.x+x));item.w=o.w+o.x-item.x}
@@ -2204,8 +2510,16 @@ function remove(){
 function paste(){
  if(!clipboard.length)return
  snapshot();selection.clear()
+ const groupIds=new Map(),ids=new Map(clipboard.map(item=>[item.id,crypto.randomUUID()]))
+ function remapGroup(id){
+  if(!groupIds.has(id))groupIds.set(id,crypto.randomUUID())
+  return groupIds.get(id)
+ }
  for(const a of clipboard){
- const i=structuredClone(a);i.id=crypto.randomUUID();i.x+=16;i.y+=16;i.locked=false
+ const i=structuredClone(a);i.id=ids.get(a.id);i.x+=16;i.y+=16;i.locked=false
+ if(i.groupId)i.groupId=remapGroup(i.groupId)
+ if(i.groupHistory)i.groupHistory=i.groupHistory.map(remapGroup)
+ for(const link of i.links||[])if(ids.has(link.actionItem))link.actionItem=ids.get(link.actionItem)
  page.items.push(i);selection.add(i);selected=i
  }
  inspect();draw();list()
@@ -2373,6 +2687,16 @@ function inspect(){
  const expected=['Button','Checkbox','PushSwitch','RotarySwitch','SignalLamp','DipSwitch'].includes(i.kind)?'BOOL':
   numeric.includes(i.kind)?'Numerischer SPS-Typ':i.kind==='StatusField'?'BOOL oder ENUM':i.kind==='Table'?'ARRAY':i.kind==='Histogram'?'ARRAY numerischer Werte':'BOOL, Zahl oder Text'
  if(expected){binding.placeholder=expected;el(data,'small','Variable erwartet: '+expected,'fieldHint')}
+ if(['StatusField','ComboBoxInteger'].includes(i.kind)){
+  const lists=settings.textLists||[]
+  const pick=field(data,'Projekttextliste','textListId','',['',...lists.map(list=>list.id)])
+  for(const option of pick.options){
+   const id=option.value
+   if(!id)continue
+   option.value=id
+   option.textContent=projectTextList(id).name
+  }
+ }
  if(i.kind==='StatusField'){
   field(data,'Statusnamen (optional)','statusLabels').placeholder='0=Aus, 1=Bereit, 2=Störung'
  }
@@ -2424,7 +2748,70 @@ function inspect(){
  field(data,'Textfarbe je Zeile (Feld)','rowTextColor')
  field(data,'Hintergrund je Zeile (Feld)','rowBackground')
  field(data,'Farbspalte (optional)','colorColumn')
- field(data,'Spalten','columns','').placeholder='sName, bStatus'
+ field(data,'Spalten','columns','').addEventListener('change',()=>inspect())
+ const columns=group('Tabellenspalten')
+ const names=(i.columns||'').split(',').map(name=>name.trim()).filter(Boolean)
+ const changeColumns=next=>{
+  snapshot()
+  i.columns=next.join(', ')
+  inspect();draw()
+ }
+ for(const [index,name] of names.entries()){
+  const entry=el(columns,'fieldset')
+  el(entry,'legend',name)
+  const presentation=i.columnPresentation?.[name]||{}
+  const title=field(entry,'Spaltentitel','title','',null,{...presentation})
+  title.onchange=()=>{
+   snapshot()
+   i.columnPresentation={...i.columnPresentation,[name]:{...i.columnPresentation?.[name],title:title.value.trim()}}
+   draw()
+  }
+  const control=field(entry,'Zellwerkzeug','control','Anzeige',['Anzeige','Leuchte','Umschalter','Zahleneingabe'],{...presentation})
+  control.onchange=()=>{
+   snapshot()
+   i.columnPresentation={...i.columnPresentation,[name]:{...presentation,title:title.value.trim(),control:control.value}}
+   draw();inspect()
+  }
+  const textList=field(entry,'Zelltextliste','textListId','',['',...(settings.textLists||[]).map(list=>list.id)],{...presentation})
+  for(const option of textList.options){
+   const id=option.value
+   if(!id)continue
+   option.value=id
+   option.textContent=projectTextList(id).name
+  }
+  textList.onchange=()=>{
+   snapshot()
+   i.columnPresentation={...i.columnPresentation,[name]:{...i.columnPresentation?.[name],textListId:textList.value}}
+   draw()
+  }
+  for(const [label,key,initial] of [['Dezimalstellen','decimals',2],...(presentation.control==='Zahleneingabe'?[['Zellminimum','min',0],['Zellmaximum','max',100]]:[])]){
+   const input=field(entry,label,key,initial,null,{...presentation})
+   input.step=key==='decimals'?'1':'any'
+   input.onchange=()=>{
+    if(!input.value||!Number.isFinite(input.valueAsNumber))return
+    const next={...i.columnPresentation?.[name],[key]:input.valueAsNumber}
+    if((next.min??0)>(next.max??100)){status('Zellminimum und Zellmaximum prüfen');return}
+    snapshot();i.columnPresentation={...i.columnPresentation,[name]:next};draw()
+   }
+  }
+  if(index>0)btn(entry,'Spalte nach oben',()=>{
+   const next=[...names]
+   next[index-1]=name;next[index]=names[index-1]
+   changeColumns(next)
+  })
+  btn(entry,'Spalte entfernen',()=>changeColumns(names.filter((_,position)=>position!==index)))
+ }
+ const available=(describePath(i.bind,page).shape?.fields||[]).map(([name])=>name).filter(name=>!names.includes(name))
+ const choice=el(el(columns,'label','Neues Spaltenfeld'),available.length?'select':'input')
+ if(available.length)for(const name of available)el(choice,'option',name)
+ else choice.placeholder='SPS-Feldname'
+ btn(columns,'Spalte hinzufügen',()=>{
+  const name=choice.value.trim()
+  if(!/^[A-Za-z_]\w*$/.test(name)||names.some(existing=>existing.toLowerCase()===name.toLowerCase())){
+   status('Eindeutigen SPS-Feldnamen auswählen');return
+  }
+  changeColumns([...names,name])
+ })
  for(const cell of page.items.filter(t=>t.tableOwner===i.id))btn(data,'Zelle · '+cell.bind.split('.').at(-1),()=>select(cell))
  }
  function inspectFrameBindings(container,child,args){
@@ -2469,6 +2856,21 @@ function inspect(){
   const targetField=field(data,'Unterseite',0,'',['',...pages.map(a=>a.name)],i.targets)
   targetField.addEventListener('change',()=>inspect())
   inspectFrameBindings(data,pages.find(p=>p.name===i.targets[0]),i.args||{})
+  const current=pages.find(candidate=>candidate.name===i.targets[0])
+  if(current?.toolPackage){
+   const versions=library().filter(tool=>tool.component&&tool.id===current.toolPackage.id)
+   const selector=el(el(data,'label','Paketversion'),'select')
+   selector.setAttribute('aria-label','Paketversion')
+   for(const tool of versions)el(selector,'option',tool.version)
+   if(!versions.some(tool=>tool.version===current.toolPackage.version))el(selector,'option',current.toolPackage.version)
+   selector.value=current.toolPackage.version
+   selector.onchange=()=>{
+    const version=versions.find(tool=>tool.version===selector.value)
+    selector.value=current.toolPackage.version
+    if(version)changeComponentVersion(i,current,version)
+   }
+  }
+
  }
  if(i.kind==='PageMenu'){
   const menu=group('Seitenmenü')
@@ -2476,6 +2878,17 @@ function inspect(){
   for(const [index,link] of (i.links||[]).entries()){
    const entry=el(menu,'div','','pageMenuEntry')
    field(entry,'Menütext','title','',null,link)
+   field(entry,'Kategorie','category','',null,link)
+   field(entry,'Rückmeldung (BOOL)','feedback','','bind',link)
+   const sources=page.items.filter(item=>item!==i&&item.hmiActions?.length)
+   const source=field(entry,'Gemeinsame Aktionsfolge','actionItem','',['',...sources.map(item=>item.id)],link)
+   for(const option of source.options){
+    const id=option.value
+    if(!id)continue
+    option.value=id
+    const item=sources.find(candidate=>candidate.id===id)
+    option.textContent=item.alias||item.text||kinds[item.kind]||id
+   }
    field(entry,'Menüziel','target','',targets,link)
    btn(entry,'Eintrag '+(index+1)+' entfernen',()=>{snapshot();i.links.splice(index,1);inspect();draw()})
   }
@@ -2510,6 +2923,33 @@ function inspect(){
    editInstrumentZones(measure,i)
   }
  }
+ if(i.kind==='Polygon'&&Array.isArray(i.points)){
+  const shape=group('Polygonpunkte')
+  const points=el(shape,'textarea')
+  points.setAttribute('aria-label','Polygonpunkte in Prozent')
+  points.value=i.points.map(point=>point.join(', ')).join('\n')
+  el(shape,'small','Je Zeile X, Y in Prozent von 0 bis 100. Mindestens drei Punkte.','fieldHint')
+  btn(shape,'Punkt ergänzen',()=>{
+   if(i.points.length>=100)return
+   const [first,second]=i.points
+   snapshot()
+   i.points.splice(1,0,first.map((value,index)=>(value+second[index])/2))
+   draw();inspect()
+  })
+  btn(shape,'Letzten Punkt entfernen',()=>{
+   if(i.points.length<=3)return
+   snapshot();i.points.pop();draw();inspect()
+  })
+  btn(shape,'Punkte übernehmen',()=>{
+   const parsed=points.value.trim().split(/\r?\n/).map(line=>line.split(',').map(part=>part.trim()))
+   if(parsed.length<3||parsed.length>100||parsed.some(point=>point.length!==2||point.some(value=>!/^\d+(?:\.\d+)?$/.test(value)||Number(value)>100))){
+    status('Drei bis hundert gültige Polygonpunkte eingeben');return
+   }
+   snapshot()
+   i.points=parsed.map(point=>point.map(Number))
+   draw()
+  })
+ }
  const style=group('Darstellung')
  field(style,'Designfamilie','theme','',['',...themes])
  field(style,'Fläche','fill','#ffffff','color');field(style,'Textfarbe','color','#24394b','color')
@@ -2522,9 +2962,67 @@ function inspect(){
  const act=group('Verhalten')
  if(project!=='homeautomation')p.insertBefore(act.parentElement,a.parentElement)
  field(act,'Aktion','event','Automatisch',['Automatisch','Seite öffnen','Umschalten','Tasten','Wert setzen','Eingabe','Keine'])
+ for(const [index,action] of (i.hmiActions||[]).entries()){
+  const entry=el(act,'fieldset')
+  el(entry,'legend','Schritt '+(index+1))
+  field(entry,'Aktion im Schritt','kind','Wert setzen',['Wert setzen','Invertieren','Seite öffnen'],action).addEventListener('change',()=>inspect())
+  if(action.kind==='Seite öffnen'){
+   field(entry,'Seite','destination','',['',...pages.map(candidate=>candidate.name)],action)
+  }else{
+   const target=field(entry,'Lokale Zielvariable','target','',['',...localDefinitions().map(localReference)],action)
+   for(const option of target.options){
+    const reference=option.value
+    if(!reference)continue
+    option.value=reference
+    option.textContent=localDefinition(reference)?.name||reference
+   }
+   if(action.kind!=='Invertieren'){
+    field(entry,'Quelle','sourceMode','Konstante',['Konstante','Variable'],action).addEventListener('change',()=>inspect())
+    field(entry,'Wert oder Variable','source','',action.sourceMode==='Variable'?'bind':null,action)
+   }
+  }
+  if(index>0)btn(entry,'Nach oben',()=>{
+   snapshot()
+   const previous=i.hmiActions[index-1]
+   i.hmiActions[index-1]=action
+   i.hmiActions[index]=previous
+   inspect()
+  })
+  btn(entry,'Schritt entfernen',()=>{snapshot();i.hmiActions.splice(index,1);inspect();draw()})
+ }
+ btn(act,'Lokale Aktion hinzufügen',()=>{
+  snapshot()
+  const actions=i.hmiActions??=[]
+  actions.push({kind:'Wert setzen',target:'',sourceMode:'Konstante',source:''})
+  inspect();draw()
+ })
  field(act,'Zielseite','destination',action(i,'Assign33')||'',['',...pages.map(p=>p.name)])
  field(act,'Wert','setValue');field(act,'Minimum','min',Number(action(i,'InputBoxMin')||i.props?.[1404881523]||0));field(act,'Maximum','max',Number(action(i,'InputBoxMax')||i.props?.[3837067714]||100));field(act,'Schrittweite','step',Number(i.props?.[440407611]||1))
  const order=group('Anordnung')
+ if(selection.size>1&&!groupedSelection()&&[...selection].every(item=>!item.locked&&!item.tableOwner)){
+  btn(order,'Auswahl gruppieren',()=>{
+   snapshot()
+   const id=crypto.randomUUID()
+   for(const item of selection){
+    if(item.groupId)(item.groupHistory??=[]).push(item.groupId)
+    item.groupId=id
+   }
+   inspect();draw();list()
+  })
+ }
+ if(groupedSelection()){
+  btn(order,'Gruppe auflösen',()=>{
+   snapshot()
+   for(const item of selection){
+    const inner=item.groupHistory?.pop()
+    if(inner)item.groupId=inner
+    else delete item.groupId
+    if(!item.groupHistory?.length)delete item.groupHistory
+   }
+   select(selected);draw();list()
+  })
+ }
+
  for(const [title,top] of [['Nach vorn',true],['Nach hinten',false]])btn(order,title,()=>{snapshot();const others=page.items.filter(x=>!selection.has(x));page.items=top?[...others,...selection]:[...selection,...others];draw();list()})
  btn(order,'Duplizieren · Strg+D',duplicate);btn(order,'Löschen · Entf',remove,'danger')
  if(i.extraReferences?.length)el(group('Weitere XML-Verweise'),'pre',i.extraReferences.join(', '))
@@ -2862,7 +3360,61 @@ function formatDut(name,definition){
  if(definition.enum)return 'TYPE '+name+' : ('+definition.enum.map(([key,value])=>key+' := '+value).join(', ')+') '+definition.alias[0]+';\nEND_TYPE'
  return 'TYPE '+name+' : '+iecType(...definition.alias)+';\nEND_TYPE'
 }
+function projectTextList(id){
+ return (settings.textLists||[]).find(list=>list.id===id)
+}
+function renderTextLists(){
+ const root=$('projectTextLists')
+ root.replaceChildren()
+ el(root,'strong','Projekttextlisten')
+ const lists=settings.textLists||[]
+ const query=$('dutFilter').value.trim().toLowerCase()
+ const replace=entries=>{
+  rememberEdit([structuredClone(lists),'textLists'])
+  settings.textLists=entries
+  renderTextLists();draw();inspect()
+ }
+ function edit(current){
+  const name=prompt('Name der Textliste',current?.name||'')?.trim()
+  if(name===undefined)return
+  if(!name||lists.some(list=>list!==current&&list.name.toLowerCase()===name.toLowerCase())){
+   status('Eindeutigen Namen für die Textliste eingeben');return
+  }
+  const input=prompt('Wert=Text, Einträge mit Komma trennen',Object.entries(current?.entries||{}).map(([key,text])=>key+'='+text).join(', '))
+  if(input===null)return
+  const entries={}
+  for(const entry of input.split(',')){
+   const separator=entry.indexOf('=')
+   const raw=entry.slice(0,separator).trim()
+   const value=Number(raw),label=entry.slice(separator+1).trim()
+   if(separator<0||!/^[-+]?\d+$/.test(raw)||!Number.isSafeInteger(value)||!label||Object.hasOwn(entries,value)){
+    status('Jeder Ganzzahlwert braucht einen eindeutigen Eintrag');return
+   }
+   entries[value]=label
+  }
+  replace([...lists.filter(list=>list!==current),{id:current?.id||crypto.randomUUID(),name,entries,folder:current?.folder||''}])
+ }
+ btn(root,'Textliste anlegen',()=>edit())
+ for(const list of lists.filter(entry=>(entry.name+' '+(entry.folder||'')).toLowerCase().includes(query))){
+  const row=el(root,'section')
+  if(list.folder)el(row,'small',list.folder,'fieldHint')
+  btn(row,list.name+' bearbeiten',()=>edit(list))
+  btn(row,list.name+' in Ordner verschieben',()=>{
+   const folder=prompt('Ordnerpfad der Textliste',list.folder||'')
+   if(folder===null)return
+   replace(lists.map(candidate=>candidate===list?{...list,folder:folderPath(folder)}:candidate))
+  })
+
+  btn(row,list.name+' löschen',()=>{
+   const using=pages.filter(page=>page.items.some(item=>item.textListId===list.id||Object.values(item.columnPresentation||{}).some(column=>column.textListId===list.id)))
+   if(using.length){status('Textliste wird verwendet · '+using.map(page=>page.name).join(', '));return}
+   if(confirm(list.name+' löschen?'))replace(lists.filter(candidate=>candidate!==list))
+  })
+ }
+}
 function renderDuts(){
+ renderTextLists()
+
  const tree=$('dutTree'),query=$('dutFilter').value.toLowerCase()
  tree.replaceChildren()
  const entries=Object.keys(db.dut||{}).sort().map(name=>({name,folder:folderPath(db.dutFolders?.[name]),icon:'types'}))

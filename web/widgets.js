@@ -26,6 +26,7 @@ const textFields=new Set(['unit','design','columns','rowTextColor','rowBackgroun
 const hexColor=value=>typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value)
 export const MAX_ZONES=12
 export function readWidget(raw){
+ if(raw?.schema===2)return readComponent(raw)
  if(!raw||raw.schema!==1||!widgets.some(widget=>widget.kind===raw.kind)||
     typeof raw.name!=='string'||!raw.name.trim()||raw.name.length>80||
     !/^[a-z0-9][a-z0-9-]{0,62}$/.test(raw.id)||!/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(raw.version)){
@@ -45,6 +46,45 @@ export function readWidget(raw){
  if(config.min!=null&&config.max!=null&&config.max<=config.min)throw Error('Maximum muss größer als Minimum sein.')
  return {id:raw.id,name:raw.name.trim(),version:raw.version,kind:raw.kind,category:'Importiert',
   group:typeof raw.category==='string'?raw.category.slice(0,40):'',help:typeof raw.help==='string'?raw.help.slice(0,400):'',config}
+}
+
+function readComponent(raw){
+ const {id,version,name,component}=raw
+ if(typeof id!=='string'||typeof version!=='string'||
+    !/^[a-z0-9][a-z0-9-]{0,62}$/.test(id)||
+    !/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(version||'')||
+    typeof name!=='string'||!name.trim()||name.length>80||!component){
+  throw Error('Name, ID, Version und Komponente werden benötigt.')
+ }
+ const {width,height,parameters,elements}=component
+ const dimension=value=>Number.isInteger(value)&&value>=1&&value<=4096
+ const identifier=/^[A-Za-z_]\w{0,62}$/
+ if(!dimension(width)||!dimension(height)||!Array.isArray(parameters)||parameters.length>32||
+    !Array.isArray(elements)||!elements.length||elements.length>100)throw Error('Größe oder Inhalt der Komponente prüfen.')
+ const declared=new Set()
+ const ports=parameters.map(param=>{
+  if(!param||!identifier.test(param.name||'')||!identifier.test(param.type||'')||
+     !['INPUT','IN_OUT'].includes(param.direction)||declared.has(param.name.toLowerCase())){
+   throw Error('Ungültiger oder doppelter Schnittstellenparameter.')
+  }
+  declared.add(param.name.toLowerCase())
+  return {name:param.name,type:param.type,direction:param.direction,dims:[]}
+ })
+ const supported=['Label','Rectangle','Button','SignalLamp','StatusField','DigitalDisplay','Gauge','BarGauge','Level']
+ const items=elements.map(item=>{
+  if(!item||!supported.includes(item.kind)||
+     !Number.isInteger(item.x)||item.x<0||!Number.isInteger(item.y)||item.y<0||
+     !dimension(item.w)||!dimension(item.h)||item.x+item.w>width||item.y+item.h>height||
+     typeof item.text!=='string'||item.text.length>160)throw Error('Elementtyp, Text oder Maße prüfen.')
+  const bind=item.bind??''
+  if(typeof bind!=='string'||(bind&&(!/^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*$/.test(bind)||!declared.has(bind.split('.')[0].toLowerCase())))){
+   throw Error('Komponentenbindungen müssen auf einen Schnittstellenparameter zeigen.')
+  }
+  const {kind,x,y,w,h,text}=item
+  return {kind,x,y,w,h,text,bind,size:18,targets:[],args:{}}
+ })
+ return {id,version,name:name.trim(),kind:'Frame',category:'Importiert',group:typeof raw.category==='string'?raw.category.slice(0,40):'',
+  help:typeof raw.help==='string'?raw.help.slice(0,400):'',config:{},component:{width,height,ports,items}}
 }
 
 export function measurement(value,item){

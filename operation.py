@@ -18,12 +18,32 @@ SYMBOL=re.compile(r'[a-z_]\w*(?:\[(?:-?\d+(?:,-?\d+)*)?\])*(?:\.[a-z_]\w*(?:\[(?
 def pattern(path):
     return POSITION.sub('[]',path).lower().lstrip('.')
 
+def expand_local_indices(path, roots, variables):
+    """Expand integer HMI indices only at a catalogued array root."""
+    if '$' not in path:
+        return (path,)
+    for name, _, dims in roots:
+        prefix=name.lower().lstrip('.')+'['
+        if not path.startswith(prefix) or len(dims)!=1:
+            continue
+        match=re.fullmatch(r'\$([a-z0-9_]+)\]((?:\.\w+|\[-?\d+\])*)',path[len(prefix):])
+        if not match or match[1] not in variables:
+            continue
+        lo,count=dims[0]
+        if type(lo) is int and type(count) is int and 1<=count<=2000:
+            return tuple(f"{prefix}{index}]{match[2]}" for index in range(lo,lo+count))
+    return ()
+
+
 def project_rules(folder, published=False, *, snapshot=None):
     """Collect actions reachable on pages and through their frame bindings."""
     doc=snapshot if snapshot is not None else (json.loads((folder/'published.json').read_bytes()) if published else document(folder))
     pages={page['name']:page for page in doc['pages']}
     catalog=json.loads((folder/'types.json').read_bytes())
     constants={key.lower():value for key,value in catalog.get('constants',{}).items()}
+    text_lists={entry['id']:entry['entries'] for entry in doc.get('settings',{}).get('textLists',[])}
+    local_indices={entry['id'].lower() for entry in doc.get('settings',{}).get('localVariables',[])
+                   if entry.get('type') in ('INT','DINT')}
     candidates=defaultdict(list)
     visited=set()
 
@@ -38,10 +58,12 @@ def project_rules(folder, published=False, *, snapshot=None):
         if root(expression) in inputs:return
         def bracket(match):
             parts=[str(constants.get(v.strip().lower(),v.strip())) for v in match[0][1:-1].split(',')]
-            if any('!' in part for part in parts):return '[!]'
+            if any('!' in part or part.startswith('$') for part in parts):return '[!]'
             return '['+','.join(parts)+']' if all(re.fullmatch(r'-?\d+',v) for v in parts) else '[]'
-        path=POSITION.sub(bracket,resolve(expression,scope)).lower().lstrip('.')
-        if SYMBOL.fullmatch(path):candidates[path].append(rule)
+        resolved=resolve(expression,scope).lower().lstrip('.')
+        for concrete in expand_local_indices(resolved,catalog.get('roots',[]),local_indices):
+            path=POSITION.sub(bracket,concrete)
+            if SYMBOL.fullmatch(path):candidates[path].append(rule)
 
     def visit(page,scope,inputs,stack):
         if page['name'] in stack or len(stack)>=10:return
@@ -65,6 +87,27 @@ def project_rules(folder, published=False, *, snapshot=None):
                             if not bound.get(name):bound[name]='!'
                             if param['direction']=='INPUT':child_inputs.add(name)
                         visit(child,bound,child_inputs,stack)
+            if kind=='Table' and item.get('columnPresentation'):
+                start=item.get('start',1)
+                count=item.get('count') or 8
+                if type(start) is int and type(count) is int:
+                    root_path=item.get('bind','')
+                    for column in item.get('columns','').split(','):
+                        column=column.strip()
+                        if not root_path or not re.fullmatch(r'[A-Za-z_]\w*',column):
+                            continue
+                        presentation=item['columnPresentation'].get(column,{})
+                        rule=None
+                        if presentation.get('control')=='Umschalter':
+                            rule=dict(type='BOOL',mode='value')
+                        elif presentation.get('control')=='Zahleneingabe':
+                            minimum=number(presentation.get('min'),0)
+                            maximum=number(presentation.get('max'),100)
+                            if minimum<=maximum:
+                                rule=dict(type='NUMBER',mode='value',min=minimum,max=maximum)
+                        if rule:
+                            for index in range(start,start+min(2000,count)):
+                                add(f'{root_path}[{index}].{column}',scope,inputs,rule)
             if kind=='Table' and item.get('indexMode')=='ADS':
                 start=item.get('start',1)
                 add(item.get('index'),scope,inputs,dict(type='NUMBER',mode='value',min=start,max=start+min(2000,item.get('count') or 8)-1))
@@ -81,7 +124,7 @@ def project_rules(folder, published=False, *, snapshot=None):
             rule=None
             actions=dict(item.get('actions',[])) if snapshot is not None else {}
             signature=actions.get('SignatureName')
-            if snapshot is not None and (item.get('localActions') or actions.get('Assign33')):
+            if item.get('hmiActions') or (snapshot is not None and (item.get('localActions') or actions.get('Assign33'))):
                 continue
             if signature in ('Visu_TapInput','Visu_ToggleInput'):
                 binding=item.get('command') or binding
@@ -93,8 +136,11 @@ def project_rules(folder, published=False, *, snapshot=None):
                 rule=dict(type='SCALAR',mode='value',min=minimum,max=maximum)
             elif kind in INPUT_KINDS:
                 rule=dict(type='NUMBER',mode='value',min=item.get('min'),max=item.get('max'))
-                if item.get('options'):
-                    rule['values']=[int(n) for n in item['options'] if str(n).lstrip('-').isdigit()]
+                options=text_lists.get(item.get('textListId'),item.get('options'))
+                if options or item.get('textListId'):
+                    if not options:
+                        continue
+                    rule['values']=[int(n) for n in options if str(n).lstrip('-').isdigit()]
             elif event=='Tasten' or event=='Automatisch' and kind=='PushSwitch':
                 rule=dict(type='BOOL',mode='hold',maxHoldMs=750,managedRelease=True)
             elif event=='Umschalten' or event=='Automatisch' and kind in SWITCH_KINDS:

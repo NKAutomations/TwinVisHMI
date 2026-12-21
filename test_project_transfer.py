@@ -11,10 +11,15 @@ with tempfile.TemporaryDirectory() as temp:
     (folder/'media').mkdir()
     (folder/asset).write_bytes(b'\x89PNG\r\n\x1a\n')
     document['pages'][0]['items'].append(dict(id='picture',kind='Image',image=asset))
+    local=dict(id='local_fixture',name='Auswahl',type='INT',initial=1)
+    document['settings']={'localVariables':[local]}
+    document['pages'][0]['items'].append(dict(id='value',kind='Label',bind='Demo.Array[$local_fixture]'))
     projects.atomic(folder/'changes.json',document)
     projects.atomic(folder/'runtime-target.json',{'net':'local-only'})
     projects.publish(folder,0,'Startseite')
     bundle=projects.export_project(folder,'Transfer')
+    assert bundle['release']['settings']['localVariables']==[local]
+    assert bundle['release']['pages'][0]['items'][1]['bind']=='Demo.Array[$local_fixture]'
     target=projects.import_project(data,bundle)
     imported=projects.directory(data,target['id'])
     assert target['id']!=source['id']

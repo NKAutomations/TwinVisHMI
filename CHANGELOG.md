@@ -1,6 +1,11 @@
 # Changelog
 
-## Unveröffentlicht
+## 0.1.6
+
+- Typisierte lokale HMI-Variablen, Aktionsfolgen und indizierte Detail-Frames.
+- Kategorien und Rückmeldungen im Seitenmenü sowie BOOL-Schalter, Zahleneingaben mit Grenzen und Textlisten in Tabellen.
+- Projekttextlisten, editierbare Polygone und Elementgruppen.
+- Deklarative Werkzeugpakete für wiederverwendbare Frame-Seiten mit Versionswechsel bei identischer Schnittstelle.
 
 - TwinCAT-2-Ports 801, 811, 821 und 831 sind auswählbar.
 - Signallampen skalieren mit der Fläche. Anzeigeelemente erhalten Optionen für Beschriftung, Zustandstext und Ausrichtung.

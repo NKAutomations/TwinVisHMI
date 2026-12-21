@@ -47,6 +47,8 @@
 | 5B | Begonnen | Zeile, Spalte, Raster, Breitenwechsel und verschachtelte Container. Fester Grundriss im flexiblen Bereich. Freie Breite, Tablet, Smartphone. Reihenfolge editierbar, Bindungen gemeinsam, Wechsel zurück verlustfrei. |
 | 5C | Offen | Gemeinsame Darstellung von Designer und Runtime, gezielte Live-Aktualisierung, Importsonderregeln durch Eigenschaften ersetzen. Fünf-Minuten-Test mit und ohne Hilfe, Wiederveröffentlichung eines Altprojekts. |
 
+Die konkrete Reihenfolge für A3 und 5C steht in [SOL_LOW.md](SOL_LOW.md). Aktuelles Paket siehe [PROGRESS.md](PROGRESS.md).
+
 ## Fortlaufende Abnahme aus „Bisheriger Entwicklungsstand“ im PLAN
 
 - **A1 Typen und Frames** · Online-Typen auf weiteren Runtime-Versionen und Sondertypen prüfen. IEC-Varianten, Konstantenausdrücke, DUT-Versionen und Konflikte erweitern. Typ, Richtung, Pflichtparameter und Umbenennungen bis zum Unterfeld prüfen. Neuaufbau mit zwei DUTs gemäß TESTING.

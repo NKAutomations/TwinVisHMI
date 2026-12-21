@@ -301,3 +301,19 @@ body[data-theme=Retro] .measurement:not([data-theme]),.measurement[data-theme=Re
 @media (prefers-reduced-motion:reduce){.production .navbutton,.production .item[title$="GVL_Visu.bQuitError"],.drawerContent{transition:none}}
 
 .boundCaption{position:absolute;top:0;left:0;max-width:100%;padding:1px 5px;background:#ffffffed;color:#17364b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
+
+.pageMenu .quickCategory{padding:4px 2px;color:inherit}
+.pageMenu .quickStatus{margin-inline-start:.5em}
+.pageMenu .quickStatus.active{font-weight:bold}
+
+.Table .tableControlRow{display:grid;align-items:center;gap:4px;padding:4px;flex-shrink:0;min-height:2em;border-bottom:1px solid #dbe5ea}
+.Table .tableControlRow.active{background:#d6efeb;color:#085851}
+.Table .tableControlRow button{min-width:0;padding:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.Table .tableCellToggle[aria-pressed=true]{background:#d6efeb;color:#085851}
+
+.polygonSurface{width:100%;height:100%;pointer-events:none}
+
+.Table .tableNumber{width:100%;min-width:0;padding:2px 3px;font:inherit}
+
+.polygonPoint{position:absolute;width:15px;height:15px;padding:0;transform:translate(-50%,-50%);border:2px solid #fff;background:#13736e;border-radius:50%;cursor:move;touch-action:none}
+body:not(.preview) #canvas>.Polygon>.polygonPoint{pointer-events:auto}

@@ -1,4 +1,44 @@
-# Übergabe an Sol Mittel
+# TwinVisHMI · Übergabe an Sol Low
+
+## Aktueller Einstieg
+
+**Nächster Schritt Referenzfälle aus der Hausvisu einzeln abnehmen.** Priorität haben die importierten Tabellenaktionen für Quittierung und Dialoge sowie Zeitprogramme und Diagnose. Die erweiterte synthetische Kette aus leerem Projekt ist erneut vollständig durchgelaufen. Einzelbelege und verbleibende Grenzen stehen unten.
+
+## Laufender Stand H00 und H01
+
+- H00 Basisprüfung erfolgreich. test_editor_bindings, test_instruments, test_projects, test_actuator und test_project_transfer jeweils Exitcode 0. Die lokale Matrix unter data/abnahme-hmi.md erfasst die vorhandenen Definitionen. Einzelabgleich und Ausgangs-Reproduktion am alten Stand stehen noch aus. Der Editor hatte im gelesenen Code nur den SPS-Variablenbaum und importierte lokale Schlüssel.
+- H01 begonnen. Neue lokale Variablen erhalten stabile Referenzen. Variablenliste, Typprüfung für Startwerte, Bearbeitung, Löschschutz, Verlauf und veröffentlichte Definition ergänzt. Edge bestätigt das Anlegen von Auswahl als INT mit Startwert 1 sowie den veröffentlichten Snapshot. Die vollständige H01-Abnahme steht aus. Insbesondere veröffentlichte dynamische Arraygrenzen prüfen, bevor lokale Indizes Schreibziele steuern.
+- H01 Erweiterung · Im Edge-Test setzt eine Tabellenzeile den lokalen Index. Die Arrayanzeige wechselt von Zeile 1 zu Zeile 2. Ein gleichzeitig geöffnetes Runtime-Fenster bleibt bei Zeile 1. test_project_transfer prüft den Erhalt der Deklaration und des symbolischen Indexes beim Export und Import. Die ADS-Testdaten kamen aus einer Browser-Fixture. Die LAN-Freigabe für Arraypfade muss unabhängig gegen die veröffentlichten Grenzen geprüft werden.
+- H02 begonnen · Aktionsliste im Inspektor mit lokalem Ziel, Konstante oder Variable, Invertieren, Navigation, Reihenfolge und Entfernen. Laufzeit prüft alle Schritte vor Übernahme der lokalen Änderungen. Im Edge-Test stellt eine konfigurierte Aktion den Index von 2 auf 0, das zweite Fenster bleibt bei 1. test_instruments, test_project_transfer und test_editor_bindings bestanden. test_runtime_input und test_actuator melden erfolgreiche Eingabe- und Aktorabläufe. H03 bis H08 bleiben offen.
+
+- H01 und H02 · Der erweiterte Edge-Test im neu angelegten Projekt ist erfolgreich. Nach Anlegen der lokalen INT-Variable greifen Undo/Redo und erneutes Laden. Zwei Fenster behalten getrennte Indizes. Eine Folge setzt einen Wert und öffnet die Zielseite. Eine Folge mit ungültigem INT lässt Wert und Seite unverändert. Projekttransfer bestanden. Ein separater Test für die LAN-Leseregel bestätigt den Zugriff auf die sichtbaren Tabellenzeilen und die Sperre außerhalb der Grenzen. Vollständiger LAN-Browsertest und einheitlicher Editorweg für dynamische Frame-Pfade stehen aus.
+- H03 · Seitenmenü mit Kategorien, BOOL-Rückmeldung und Verweis auf die Aktionsfolge eines Elements derselben Seite ergänzt. Edge bestätigt sichtbare Rückmeldung, Navigation und das Wiederverwenden derselben Aktion über Schaltfläche und Menü. Belege in test_instruments.py, test_editor_bindings.py und test_project_transfer.py, alle Exitcode 0. Der Drei-Geräte-Fall mit parametrischem Detail-Frame, Grenzen und Breitenwechsel bleibt offen. H04 bis H08 stehen aus.
+
+- H03 · test_shared_frame.py und test_shared_frame.cjs. Projekt und Geräteseite im Edge-Editor neu erstellt. Drei durch eine lokale Auswahl gesteuerte Instanzen derselben Detailseite sind an die festen Arrayelemente 1, 2 und 3 gebunden. Der lokal konfigurierte HTTP-Viewer zeigt Zuluft, Abluft und Umluft nacheinander. Der Test schaltet nur Gerät 2. Die ADS-Fixture bestätigt [False, True, False]. Exitcode 0. Der Test läuft auf Loopback. Prüfung über ein physisches Zweitgerät und die Variante mit einer einzigen dynamisch indizierten Instanz bleiben offen.
+- H04 begonnen · Ein Editor für vorhandene Tabellenspalten unterstützt Feldwahl, Titel, Reihenfolge und Entfernen. Die Spalten verwenden weiterhin das bestehende Bindungsformat. test_instruments prüft Hinzufügen, Titel und Reihenfolge an einer publizierten Logtabelle aus dem leeren Projekt. Noch offen sind Zellvorlagen, Eingabewerkzeuge je Zelle und die entsprechenden Berechtigungstests.
+
+### Neue Nachweise H04 bis H08
+
+- H04 · Zahleneingabe je Tabellenzeile, BOOL-Leuchte und Dezimaldarstellung ergänzt. Edge schreibt 35 in den Sollwert von Gerät 3, verwirft 41 in der Zelle und erhält HTTP 400 bei direktem Schreibzugriff über dem konfigurierten Maximum 40. Die Werte der Geräte 1 und 2 bleiben unverändert. Frei platzierbare Zellelemente, Sortierung und die speziellen importierten Dialog- und Befehlsaktionen stehen aus.
+- H05 · Projekttextlisten lassen sich auch einer Anzeigespalte zuweisen. Ein gemeinsamer Eintrag erscheint im LAN-Browser in Status, Auswahlliste und Tabellenwert. Ordnerpfad und Suche über den Datentypfilter ergänzt. Die Oberfläche zeigt den Ordnerpfad als Text. Ein verschachtelter Textlistenbaum bleibt offen.
+- H06 · Polygonpunkte können auf der Entwurfsfläche gezogen, über den Inspektor ergänzt oder entfernt werden. Edge prüft Ziehen und Undo. Verschachtelte Gruppierung hält die innere Gruppe beim Auflösen der äußeren Gruppe zusammen. Gruppenbewegung und Skalierung über verschiedene Zoomstufen sowie der Einstieg in die innere Ebene und Sperren bleiben gesondert abzunehmen.
+- H07 · Installierte Paketversionen sind pro Frame wählbar. Bei identischer Schnittstelle bleiben Verdrahtungen erhalten. Edge prüft Wechsel von 1.0.0 auf 1.1.0 und Rückkehr. Vorschau zeigt Versionen, Maße und Elementtypen. Mehrseitige Pakete, mitgelieferte DUTs und die Migration geänderter Schnittstellen stehen aus.
+- H08 · Der erweiterte Browserlauf test_shared_frame mit simuliertem ADS und Loopback-LAN ist bestanden. Ebenfalls erfolgreich waren test_editor_bindings, test_project_transfer, test_instruments, test_table_colors, test_runtime_input und test_network. Der Abgleich mit der lokalen Referenz erfasst 115 Seiten, 1179 Elemente, 20 Tabellen und 68 importierte Zellvorlagen. Die Matrix unter data/ hält Zellen und Aktionsmerkmale lokal fest. Der Produktvergleich pro Bedienfall und Tests am physischen Zweitgerät bleiben offen. Die vollständige H08-Abnahme ist damit noch nicht erreicht.
+
+### Durchgehender Test und Restumfang
+
+- H03 · Ein einziger Detail-Frame bindet ein Array über einen lokalen INT-Index. Die drei Geräte wurden im veröffentlichten HMI aufgerufen und die Freigabe am simulierten zweiten Gerät verifiziert. Lese- und Schreibregeln erweitern solche Bindungen nur für deklarierte INT- und DINT-Variablen und einen katalogisierten eindimensionalen Arraystamm. Für weitere Arrayformen fehlen Abnahmen. Viewer-Test auf Loopback. Physisches Tablet und LAN-Zweitgerät offen.
+- H04 · Spalteneditor und BOOL-Umschalter pro Zeile. Die Auswahl der Detailansicht bleibt bei einem Klick auf den Zellschalter unverändert. Zwei Betätigungen erzeugen genau zwei Schreibvorgänge am richtigen Symbol. Zugriff auf Zeile 4 scheitert im Viewer mit HTTP 403. Weitere Zellwerkzeuge, frei gestaltbare Zellvorlagen und Sortierung stehen aus.
+- H05 · Gemeinsame Projekttextlisten mit stabiler ID, Eingabeprüfung und Schutz vor Löschen verwendeter Listen. Auswahl und Statusanzeige wurden mit -1, 0 und 20 in der veröffentlichten HMI geprüft. Ordner, Suche und Textlisten in Tabellen bleiben offen.
+- H06 · Freie Polygonpunkte als Prozentkoordinaten im Inspektor und Elementgruppen auf einer Ebene. Edge prüft Polygonpunkte, gruppierte Auswahl, Auflösen und Undo sowie die veröffentlichte Form. Gemeinsames Ziehen und Skalieren sind implementiert. Deren Browser-Abnahme, verschachtelte Gruppen und direkte Punktbearbeitung auf der Fläche stehen aus.
+- H07 · Schema 2 für deklarative Werkzeugpakete mit einer Frame-Seite und vorhandenen DUTs. Import mit Zusammenfassung, typisierten Parametern, Maßeprüfung und Wiederverwendung einer Seite je Paketversion. Zwei Instanzen im Edge-Test binden jeweils eigene Werte. Mehrseitige Pakete, mitgelieferte DUTs, Vorschau von Versionsunterschieden, Upgrade und Rückkehr sowie Zeitprogramme und Servicefälle stehen aus.
+- H08 · test_shared_frame.py baut die HMI im leeren Projekt auf, veröffentlicht sie, prüft sie im HTTP-Viewer, überträgt die Veröffentlichung und öffnet das übertragene Projekt erneut. Exitcode 0. Die lokale Referenzmatrix ist noch nicht vollständig abgearbeitet. Reale ADS-Ziele, Langzeitbetrieb und zweites Gerät bleiben getrennte Abnahmen.
+
+- Regression H08 · Alle 15 Skripte mit Exitcode 0. test_shared_frame, test_instruments, test_projects, test_actuator, test_notifications, test_merge, test_write, test_viewer, test_editor_bindings, test_routes, test_building, test_table_colors, test_project_transfer, test_runtime_input und test_network. Der aktualisierte dynamische Detail-Frame lief zusätzlich separat erfolgreich. Syntaxprüfungen und git diff --check erfolgreich.
+
+- Basis mit simuliertem ADS. Geräte- und Anlagenprüfungen stehen aus.
+
+Reihenfolge H00 Bestandsaufnahme → H01 lokale Variablen → H02 Aktionen → H03 Schnellzugriff → H04 Tabellen → H05 Textlisten → H06 Grafiken und Gruppen → H07 Werkzeugpakete 4F und Restfälle → H08 Abnahme. Fortschritt hier nach jedem Paket ersetzen. Frühere Einträge weiter unten sind historisch.
 
 ## Nachprüfung nach 0.1.5 · Issues 11–15
 
@@ -15,9 +55,9 @@ Vor der vollständigen Abnahme folgende Aufgaben in einem leeren Projekt ohne sp
 3. Zellvorlagen für Tabellen frei anlegen und bearbeiten. Eigene Textlisten, Statusfarben und Schaltflächen je Zeile mit korrektem Index testen. Vorhandene importierte Zellen auswählen zu können reicht dafür nicht.
 4. Danach als eigenständiges Projekt exportieren, neu importieren und im LAN mit simulierten Werten gegen die Referenzabläufe prüfen. Die bestehende Planung 4F bleibt erhalten.
 
-## Hier fortsetzen
+## Früherer Einstieg vor dem Nachbauvergleich
 
-**Nächste Aufgabe 4F · Werkzeugpakete.** Den bisherigen Import einzelner Vorlagen um zusammengesetzte Komponenten, typisierte Parameter und DUT-Abhängigkeiten erweitern. Validierung, Vorschau, Versionswechsel und Rückkehr zur vorherigen Version abnehmen. Geräteabnahmen zu 1 bis 3 sowie Leuchtrückmeldung und Tasterabbruch auf einem Touchgerät separat führen. Abnahmekriterien stehen in [PLAN](PLAN.md), [ROADMAP](ROADMAP.md) und [TESTING](TESTING.md).
+**4F · Werkzeugpakete, jetzt Teil von H07.** Den bisherigen Import einzelner Vorlagen um zusammengesetzte Komponenten, typisierte Parameter und DUT-Abhängigkeiten erweitern. Validierung, Vorschau, Versionswechsel und Rückkehr zur vorherigen Version abnehmen. Geräteabnahmen zu 1 bis 3 sowie Leuchtrückmeldung und Tasterabbruch auf einem Touchgerät separat führen. Abnahmekriterien stehen in [PLAN](PLAN.md), [ROADMAP](ROADMAP.md) und [TESTING](TESTING.md).
 
 ## Release 0.1.0
 
