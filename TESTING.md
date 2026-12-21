@@ -52,3 +52,8 @@ try {
 5. **5A–5C, A1** · Bei eingerichteter Route in leerem Projekt BOOL-Schalter mit separater Rückmeldung, Temperaturinstrument und Klappmenü bis zur Vorschau bauen. Ziel fünf Minuten mit Einsteiger, einmal mit und einmal ohne Hilfe. Separat zwei DUTs importieren, einen als Array im anderen verwenden, Unterseite mit Strukturparameter deklarieren, Unterfeld binden, Frame auf zweiter Seite mit Arrayelement verbinden. Vorschau und veröffentlichte Runtime prüfen. Negativen Index, mehrdimensionale Felder, Umbenennung und falsche Richtung einbeziehen. Altprojekt als Kopie öffnen, bearbeiten und erneut veröffentlichen.
 
 Pro Test den geprüften Commit, Umgebung, erwartetes und beobachtetes Verhalten sowie offene Grenzen notieren. Geräte- und Anlagennachweise mit privaten Daten ausschließlich lokal unter data/ ablegen.
+
+
+## Werkzeugkatalog
+
+Mit der oben eingerichteten Umgebung prüft `.runtime\python.exe test_properties.py` ein leeres Projekt, den Werkzeugkatalog und die Mehrfachauswahl. Wenn die lokale Importdatei vorhanden ist, folgt ein lesender Vergleich von sechs Seiten bei Desktop- und Tabletgröße. Die ergänzenden Tests test_instruments.py, test_shared_frame.py, test_editor_bindings.py und test_table_colors.py prüfen Farbwechsel, Zeilenbefehle, Leseumfang und Zeitprogramme mit simulierten Daten.

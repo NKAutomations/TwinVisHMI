@@ -2,6 +2,20 @@
 
 ## Aktueller Einstieg
 
+### W01 bis W06 · lokaler Stand nach 0.1.7
+
+[Arbeitsplan und Abnahmekriterien](WERKZEUGE.md) und Bedienwege in README.md. Die Änderungen liegen lokal vor.
+
+- W01 · test_instruments.py prüft vier Messinstrumente, Beschriftungen, Ausrichtung, Leuchtkreis und Fläche. Ein, Aus, fehlende Rückmeldung, ungültige Farbe, Schwarz, negative Farbwerte und Rückkehr der Quelle bestanden.
+- W02 · test_properties.py öffnet die Inspektoren aller 33 Grundtypen und fügt alle 19 Vorlagen in einem leeren Projekt ein. Gemeinsame Breite, unterschiedliche Werte, Undo, Redo und individuelle Variablen nach erneutem Öffnen bestanden. Der Test prüft keine vollständige Kombination aller Einzelfelder.
+- W03 · 24 Kombinationen aus Größe, Position und Ausrichtung am Rechteck bestanden. Ausgeblendeter Titel erhält Wertformat und Einheit. Separate Flächen für Bild und betitelte Frames. Kleine Gerätegrößen und lange Texte weiterhin pro Anwendung prüfen.
+- W04 · Abhängige Aktionsfelder, Werterhalt, Suche und Schnellzugriff auf frei benannter Seite in Edge geprüft. test_projects.py und test_runtime_input.py prüfen Schnittstellen, Arrays, Touch und Seitenwechsel.
+- W05 · test_table_colors.py prüft Meldungen und Log nach Wiederverbindung. test_editor_bindings.py prüft veröffentlichte Lesequellen für Farben und Rahmenzustand samt Ablehnung eines ungebundenen Pfads.
+- W06 · test_shared_frame.py erstellt im Editor drei Lampen, Aktortabelle, gemeinsamen Detail-Frame, Meldungstabelle, Stunden- und Minuteneingaben, Aktivierung und Diagnosetaster. Lokaler LAN-Viewer mit Speicherziel. Quittierung der zweiten Zeile und Reset jeweils TRUE und FALSE protokolliert. test_building.py, test_write.py und test_project_transfer.py bestanden. Getrennte Fenster und lokale Indizes in test_instruments.py.
+- Hausvergleich · Beide Geschosse, Funktionen, Meldungen, EtherCAT und Zeitprogramme in lokaler Vorschau bei 1920 × 1080 und 1024 × 768 geladen. Der Test blockiert Schreibanfragen und prüft das Rendern. Er belegt weder vollständige Funktionsgleichheit aller importierten Seiten noch die Bedienung auf einem physischen Tablet. Keine echte SPS geschaltet.
+
+Nächster Vergleich vor 1.0 · Importierte Dialogaktionen und die genaue Quittierlogik der Anlage einzeln mit dem verwendeten SPS-Vertrag abgleichen. Die neue Tabellenaktion erwartet ein separates BOOL-Befehlsfeld mit 100-ms-Impuls. Die automatische Detailansicht des importierten Grundrisses nutzt noch projektspezifische Zuordnungen. Eigene Seiten verwenden konfigurierbare Kategorien und Aktionen.
+
 ### Feinschliff nach 0.1.6
 
 - Typanforderungen stehen im Variablenfeld und im Tooltip. Für Beschriftungen stehen unter Darstellung vier Positionen und der bisherige Standard Automatisch zur Wahl. Lange Seitennamen werden gekürzt. Im Reitermenü lassen sich alle, andere oder rechts liegende Seiten schließen und offene Seiten direkt auswählen.

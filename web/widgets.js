@@ -37,10 +37,14 @@ export function readWidget(raw){
  for(const [key,value] of Object.entries(raw.config||{})){
   const validNumber=numericFields.has(key)&&Number.isFinite(value)
   const validText=textFields.has(key)&&typeof value==='string'&&value.length<=160
-  const validColor=key==='zoneColor'&&hexColor(value)
+  const validColor=(['zoneColor','fill','stroke','color'].includes(key)||
+   raw.kind==='SignalLamp'&&['lampOn','lampOff','lampUnknown'].includes(key))&&hexColor(value)
+  const caption=key==='showControlLabel'&&typeof value==='boolean'||
+   key==='captionPosition'&&['Automatisch','Oben','Unten','Links','Rechts'].includes(value)||
+   key==='align'&&['left','center','right'].includes(value)
   const validZones=key==='zones'&&Array.isArray(value)&&value.length<=MAX_ZONES&&
    value.every(zone=>zone&&Number.isFinite(zone.from)&&hexColor(zone.color))&&new Set(value.map(zone=>zone.from)).size===value.length
-  if(!(validNumber||validText||validColor||validZones))throw Error('Unbekannte oder ungültige Eigenschaft · '+key)
+  if(!(validNumber||validText||validColor||validZones||caption))throw Error('Unbekannte oder ungültige Eigenschaft · '+key)
   config[key]=value
  }
  if(config.min!=null&&config.max!=null&&config.max<=config.min)throw Error('Maximum muss größer als Minimum sein.')

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.8
+
+- Überarbeitete Werkzeugeigenschaften, Mehrfachauswahl und anpassbare Beschriftungen.
+- Signallampenfarben und SPS-Farbvariablen für Flächen, Text und Rahmen.
+- Konfigurierbarer Schnellzugriff, Rahmenzustände und Quittierimpulse in Tabellen.
+- Erweiterte Tests für eigene Projekte, LAN-Betrieb und den Vergleich mit der Hausvisualisierung.
+
 ## 0.1.7
 
 - Variablentypen erscheinen direkt im Eingabefeld und als Tooltip. Die Beschriftungsposition lässt sich unter Darstellung wählen.

@@ -100,6 +100,8 @@ def project_rules(folder, published=False, *, snapshot=None):
                         rule=None
                         if presentation.get('control')=='Umschalter':
                             rule=dict(type='BOOL',mode='value')
+                        elif presentation.get('control')=='Quittieren':
+                            rule=dict(type='BOOL',mode='pulse',durationMs=100,managedRelease=True)
                         elif presentation.get('control')=='Zahleneingabe':
                             minimum=number(presentation.get('min'),0)
                             maximum=number(presentation.get('max'),100)

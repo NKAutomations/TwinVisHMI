@@ -345,3 +345,13 @@ body:not(.preview) #canvas>.Polygon>.polygonPoint{pointer-events:auto}
 #canvas .item[data-text-position=Unten]{align-items:end}
 #canvas .item[data-text-position=Links]{justify-items:start;text-align:left}
 #canvas .item[data-text-position=Rechts]{justify-items:end;text-align:right}
+#canvas .item[data-caption]>:is(.widgetCaption,.boundCaption),
+#canvas .item>.widgetCaption{text-align:var(--caption-align,center)}
+#canvas .item[data-design]:not([data-caption])[style*="--caption-align"]>.widgetCaption{flex:1 1 0}
+#canvas .measurement:not([data-caption])[style*="--caption-align"]>.widgetCaption{align-self:stretch}
+
+#canvas .Image[data-caption]>img{position:static;width:100%;height:100%;min-width:0;min-height:0}
+#canvas .item[data-caption]>.boundCaption{color:inherit;background:transparent}
+#canvas .item[data-caption]>.formattedValue{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#canvas .item[data-caption]:is(.Histogram,.Image,.Meter360,.Slider,.SpinControl,.ComboBoxInteger){grid-template-columns:minmax(0,1fr)}
+#canvas .item[data-caption]>:is(input,select,canvas){min-width:0;max-width:100%;max-height:100%}

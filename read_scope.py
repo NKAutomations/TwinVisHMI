@@ -5,8 +5,9 @@ from collections import defaultdict
 from ads import PATH
 from operation import BLIND_COMMANDS, POSITION, expand_local_indices, pattern
 
-DIRECT=('bind','captionPath','namePath','feedback','targetValue','fault','boost','moving','command','setpoint','movingUp','movingDown',*BLIND_COMMANDS)
-CONDITIONS=('activeWhen','hidden','disabledWhen')
+DIRECT=('bind','captionPath','namePath','fillPath','colorPath','strokePath','lampPath',
+        'feedback','targetValue','fault','boost','moving','command','setpoint','movingUp','movingDown',*BLIND_COMMANDS)
+CONDITIONS=('activeWhen','hidden','disabledWhen','frameOn','frameFault','shortcutFeedback')
 PROPERTIES=('1999528970','401380312','654395497')
 REFERENCE=re.compile(r'(?<![$\w])\.?[a-z_]\w*(?:\[[^\[\]]+\]|\.\w+)*',re.I)
 LITERALS={'false','true','not','and','or'}

@@ -39,6 +39,15 @@ class EditorTests(unittest.TestCase):
         self.assertNotIn('Demo.Motors[2].sName',scope)
         self.assertNotIn('Demo.Motors[0].bCommand',scope)
 
+    def test_published_colors(self):
+        lamp=dict(kind='SignalLamp',fillPath='Demo.Fill',strokePath='Demo.Border',
+                  colorPath='Demo.Text',lampPath='Demo.Lamp')
+        frame=dict(kind='Frame',frameOn='Demo.On',frameFault='Demo.Error')
+        scope=PublishedReads([dict(name='Start',items=[lamp,frame])],{})
+        for field in ('Fill','Border','Text','Lamp','On','Error'):
+            self.assertIn('Demo.'+field,scope)
+        self.assertNotIn('Demo.Unused',scope)
+
     def test_published_bindings(self):
         chart=dict(kind='Histogram',bind='Demo.Samples',start=1,count=8,
                    captionPath='Demo.Caption',namePath='Demo.Name')

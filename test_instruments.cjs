@@ -11,7 +11,7 @@ const assert=require('node:assert/strict')
   page.setDefaultTimeout(7500)
   page.on('pageerror',error=>errors.push(error.message))
   let localIndex
-  let actual=32.45,target=0
+  let on=true,paint=0x1234ab,light,actual=32.45,target=0
   await page.route('**/types.json?*',async route=>{
    const response=await route.fetch()
    const types=await response.json()
@@ -26,7 +26,9 @@ const assert=require('node:assert/strict')
    for(const n of [-1,0,1])if(paths.includes('Demo.Chart['+n+']'))values['Demo.Chart['+n+']']=10+n
    assert.ok(paths.every(path=>!path.includes('$')))
    for(const n of [0,1,2])if(paths.includes('Demo.Local['+n+'].sText'))values['Demo.Local['+n+'].sText']='Zeile '+n
-   if(paths.includes('Demo.On'))values['Demo.On']=true
+   if(paths.includes('Demo.Paint'))values['Demo.Paint']=paint
+   if(paths.includes('Demo.Light'))values['Demo.Light']=light
+   if(paths.includes('Demo.On'))values['Demo.On']=on
    if(paths.includes('Demo.Actual')&&actual!==undefined)values['Demo.Actual']=actual
    if(paths.includes('Demo.Target')&&target!==undefined)values['Demo.Target']=target
    await route.fulfill({json:{values}})
@@ -50,6 +52,10 @@ const assert=require('node:assert/strict')
    await change('Y',65)
    await change('Variable','Demo.Actual')
    await change('Skala Minimum',-20)
+   await property('Beschriftung anzeigen').uncheck()
+   await expect(page.locator('#canvas>.selected .widgetCaption')).toHaveCount(0)
+   await property('Beschriftung anzeigen').check()
+   await expect(page.locator('#canvas>.selected .widgetCaption')).toHaveCount(1)
    await change('Einheit','bar')
    await change('Nachkommastellen',2)
    await change('Grenzwert Farbzone 1',15)
@@ -118,6 +124,11 @@ const assert=require('node:assert/strict')
   await page.locator('#list .preset').filter({hasText:'Signallampe'}).first().click()
   await change('X',1200)
   await change('Y',400)
+  await change('Farbe Aus','#324567')
+  await change('Farbe ohne Rückmeldung','#8899aa')
+  await change('Leuchtfarbe aus Variable','Demo.Light')
+  await change('Farbe Ein','#df2345')
+  await change('Fläche aus Variable','Demo.Paint')
   await change('Variable','Demo.On')
   await expect(property('Variable')).toHaveAttribute('placeholder','BOOL')
   await expect(property('Name aus Variable')).toHaveAttribute('placeholder','STRING / WSTRING')
@@ -149,6 +160,13 @@ const assert=require('node:assert/strict')
    await change('X',40+index*450)
    await change('Y',880)
    await change('Variable',['Demo.Chart','Demo.On','Demo.Target'][index])
+   if(index===1){
+    await property('Schalter ausrichten').selectOption('Links')
+    await property('Ausrichtung').selectOption('left')
+    const caption=page.locator('#canvas>.DipSwitch .widgetCaption')
+    await expect(caption).toHaveCSS('text-align','left')
+    await expect(caption).toHaveCSS('flex-grow','1')
+   }
    if(index===0){
     await change('Erster Index',-1)
     await change('Werte (max. 1000)',3)
@@ -287,6 +305,21 @@ const assert=require('node:assert/strict')
   await expect(page.locator('#runtimeMessage')).toHaveText(/^Version \d+ veröffentlicht\.$/)
   await page.goto(published.href)
   await expect(lamp).toHaveAttribute('data-feedback','on')
+  await expect(lamp.locator('.signalLamp')).toHaveCSS('background-color','rgb(223, 35, 69)')
+  await expect(lamp).toHaveCSS('background-color','rgb(18, 52, 171)')
+  const bulb=lamp.locator('.signalLamp')
+  on=false;paint=0
+  await expect(bulb).toHaveCSS('background-color','rgb(50, 69, 103)')
+  await expect(lamp).toHaveCSS('background-color','rgb(0, 0, 0)')
+  on=undefined;light='invalid';paint=-65536
+  await expect(bulb).toHaveCSS('background-color','rgb(136, 153, 170)')
+  await expect(lamp).toHaveCSS('background-color','rgb(255, 0, 0)')
+  on=true;light=0;paint=undefined
+  await expect(bulb).toHaveCSS('background-color','rgb(0, 0, 0)')
+  await expect(lamp).not.toHaveCSS('background-color','rgb(255, 0, 0)')
+  light=undefined;paint=0x1234ab
+  await expect(bulb).toHaveCSS('background-color','rgb(223, 35, 69)')
+  await expect(lamp).toHaveCSS('background-color','rgb(18, 52, 171)')
   await expect(lamp).toHaveAttribute('aria-label','Motor A')
   await expect(lamp).toHaveText('Pumpe 1')
   await expect(page.locator('.Histogram canvas')).toHaveCount(1)

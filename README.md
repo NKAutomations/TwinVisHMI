@@ -168,3 +168,12 @@ Unter **Datentypen → Projekttextlisten** eine Liste aus Ganzzahlwerten und Tex
 ~~~
 
 Das Paket unterstützt eine Komponentenseite und die Richtungen INPUT und IN_OUT. Verwendete DUTs müssen im Projekt verfügbar sein. Jede Paketversion erhält ihre eigene Frame-Seite. Am eingefügten Frame unter **Paketversion** eine installierte Version auswählen. Bei identischer Schnittstelle bleiben die Bindungen beim Wechsel und bei der Rückkehr zur vorherigen Version erhalten.
+
+
+## Eigenschaften im Editor
+
+- **Beschriftung** steuert Titel, Position und Textausrichtung. In einem Rechteck oder Textfeld kann unter **Wertformat** beispielsweise `%.1f °C` stehen. Dann bleibt der Messwert beim Ausblenden des Titels erhalten. `%s` gibt den Wert als Text aus.
+- **Leuchtfläche** stellt am Kreis der Signallampe die Farben für Ein, Aus und fehlende Rückmeldung ein. **Darstellung → Fläche** ändert den Hintergrund des Elements. Eine gültige Leuchtfarbe aus der SPS überschreibt die Zustandsfarbe. Ohne gültigen Wert greift wieder die eingestellte Farbe. Farbvariablen verwenden die unteren 24 Bits als RGB.
+- **Seitenlayout → Schnellzugriff** aktiviert das Seitenmenü. Bei einer Schaltfläche unter **Schnellzugriff** eine Kategorie, einen Menütitel und optional eine BOOL-Rückmeldung setzen. Der Menüeintrag führt die Klickaktion der Schaltfläche aus. Die Kategorie leeren, um den Eintrag zu entfernen.
+- **Tabellenspalten → Zellwerkzeug → Quittieren** sendet in einer veröffentlichten eigenen HMI einen 100-ms-Impuls an das BOOL-Befehlsfeld der jeweiligen Zeile. Dafür eine separate Quittiervariable verwenden. Die Meldung selbst bleibt Aufgabe der SPS.
+- **Rahmenzustand** am Frame zeigt den Einschaltzustand mit gelber Fläche und eine Störung mit rotem Umriss. Unter **Seitenlayout → Frames als Kartenraster** ordnet die Runtime die Frames einer festen Seite automatisch an.
