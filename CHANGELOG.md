@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.4
+
+- Korrigiert das Anlegen leerer Seitenordner aus der Seitenleiste.
+
 ## 0.1.3
 
 - Einstellbare Schaltertexte, Symbolgröße und Ausrichtung. Schreibbestätigungen bleiben im Hintergrund.

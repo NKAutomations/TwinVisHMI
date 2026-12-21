@@ -381,12 +381,12 @@ function list(){
  const root=rootList,q=$('filter').value.toLowerCase();root.replaceChildren()
  for(const k of Object.keys(paneLabels))$(k).classList.toggle('active',pane===k)
  for(const k of settingsPanes)$(k+'Panel').hidden=pane!==k
- const settings=settingsPanes.includes(pane)
- $('search').hidden=root.hidden=settings
+ const isSettingsPane=settingsPanes.includes(pane)
+ $('search').hidden=root.hidden=isSettingsPane
  $('new').hidden=pane!=='pages';$('paneTitle').textContent=paneLabels[pane]
  $('filter').placeholder=target?'Variable oder Typ …':paneLabels[pane]+' suchen …'
  if(pane==='types')renderDuts()
- if(settings)return
+ if(isSettingsPane)return
  function item(name,f,active,k){
  const b=btn(root,'',f,active?'active':'');icon(b,k);el(b,'span',name);b.title=name;return b
  }
