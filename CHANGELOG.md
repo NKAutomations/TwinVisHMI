@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5
+
+- Projekte lassen sich samt Entwurf, Veröffentlichung, Typkatalog und Bildern als Projektdatei übertragen. ADS-Ziele und lokale Zugangsdaten bleiben am jeweiligen PC.
+- „Studio beenden“ steht in der Titelleiste des Editors.
+
 ## 0.1.4
 
 - Korrigiert das Anlegen leerer Seitenordner aus der Seitenleiste.

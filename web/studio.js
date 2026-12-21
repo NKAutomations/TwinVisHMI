@@ -2529,6 +2529,29 @@ function renderReleasePicker(start=page.name){
  picker.value=pages.some(p=>p.name===start)?start:page.name
 }
 $('projectButton').onclick=()=>showPane('projects')
+$('exportProject').onclick=async()=>{
+ try{
+  if(dirty&&(!await saveProject()||dirty))return
+  const projectBundle=await request('/projects/export')
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(projectBundle)],{type:'application/json'}))
+  link.download=projectBundle.name.replace(/[<>:"/\\|?*]/g,'-')+'.tvproject'
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+  $('projectMessage').textContent='Projekt exportiert.'
+ }catch(error){$('projectMessage').textContent=error.message}
+}
+$('importProject').onchange=async event=>{
+ const input=event.currentTarget,file=input.files[0]
+ if(!file)return
+ try{
+  if(file.size>=32000000)throw Error('Projektdatei überschreitet 32 MB.')
+  if(dirty&&(!await saveProject()||dirty))return
+  const result=await request('/projects/import',JSON.parse(await file.text()),false)
+  location.href='/?project='+encodeURIComponent(result.id)
+ }catch(error){$('projectMessage').textContent=error.message}
+ finally{input.value=''}
+}
 async function loadProjects(){
  const list=$('projectList')
  try{
@@ -2964,11 +2987,13 @@ if(!preview)request('/projects',undefined,false).then(entries=>{
  const found=entries.find(e=>e.id===project)
  if(found){$('projectButton').textContent=found.name;document.title=found.name+' · TwinVis Studio'}
 }).catch(()=>{})
-$('quitStudio').onclick=async()=>{
+const quitStudio=btn(document.querySelector('header'),'Studio beenden',async()=>{
  if(!confirm((dirty?'Ungespeicherte Änderungen gehen verloren. ':'')+'Studio und seine LAN-Runtimes beenden?'))return
  try{await request('/studio/quit',{},false);document.body.replaceChildren();el(document.body,'p','TwinVis Studio wurde beendet.')}
  catch(error){status(error.message)}
-}
+})
+quitStudio.id='quitStudio'
+quitStudio.hidden=preview
 for(const theme of themes)el($('projectTheme'),'option',theme)
 $('projectTheme').onchange=()=>{
  rememberEdit([settings.theme,'theme'])

@@ -74,6 +74,14 @@ class Studio(BaseHTTPRequestHandler):
             target=json.loads(settings.read_bytes()).get('target') if settings.is_file() else None
             imported=settings.is_file() or (folder/'Bindungen.csv').is_file()
             return self.json(200,dict(enabled=ads.gateway.enable_writes,target=target,imported=imported))
+        if self.__class__ is Studio and name=='/projects/export':
+            if self.client_address[0]!='127.0.0.1' or self.headers.get('Host')!=f'127.0.0.1:{self.server.server_port}':
+                return self.respond(403)
+            try:
+                project=parse_qs(urlsplit(self.path).query).get('project',[projects.HOME])[0]
+                name=next(entry['name'] for entry in projects.list_projects(data) if entry['id']==project)
+                with lock:return self.json(200,projects.export_project(folder,name))
+            except (ValueError,OSError) as error:return self.json(400,{'error':str(error)})
         if self.__class__ is Studio and name=='/published.json':
             release=folder/'published.json'
             return self.respond(200,release.read_bytes()) if release.exists() else self.json(404,{'error':'Projekt noch nicht veröffentlicht'})
@@ -117,6 +125,9 @@ class Studio(BaseHTTPRequestHandler):
                 return
             if name=='/projects':
                 with lock:return self.json(201,projects.create(data,obj.get('name')))
+            if name=='/projects/import':
+                if self.client_address[0]!='127.0.0.1':return self.respond(403)
+                with lock:return self.json(201,projects.import_project(data,obj))
             if name=='/routes/manager':
                 routes.open_manager()
                 return self.json(200,{})
