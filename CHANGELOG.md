@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3
+
+- Einstellbare Schaltertexte, Symbolgröße und Ausrichtung. Schreibbestätigungen bleiben im Hintergrund.
+- Gerätebreite für feste und responsive Arbeitsflächen, Hinweise auf erwartete Bindungstypen, leere Seitenordner und Aktionen für Seiten und Elemente.
+- Studio lässt sich aus dem Editor beenden.
+
 ## 0.1.2
 
 - TwinVis findet TwinCAT unter dem klassischen Installationspfad, unter `Program Files (x86)\Beckhoff` und über die in Windows hinterlegten TwinCAT-Pfade. Das gilt für Routenmanager, Routenliste und x64-ADS-Bibliothek.

@@ -13,6 +13,17 @@ STUDIO_PROTOCOL=4
 STUDIO_VERSION=(root/'VERSION').read_text(encoding='ascii').strip()
 projects.bootstrap(data)
 class Studio(BaseHTTPRequestHandler):
+    def quit_studio(self):
+        service=getattr(self.server,'network_services',None)
+        try:
+            if service:
+                for folder in list(service.active):
+                    service.apply(data,folder,projects.HOME,{'action':'stop'})
+            with ads.gateway.lock:
+                ads.gateway.close()
+        finally:
+            self.server.shutdown()
+
     def network_services(self):
         from lan import NetworkServices
         with lock:
@@ -99,6 +110,11 @@ class Studio(BaseHTTPRequestHandler):
             body=self.rfile.read(n)
             obj=json.loads(body)
             if not isinstance(obj,dict): return self.respond(400)
+            if name=='/studio/quit':
+                if self.client_address[0]!='127.0.0.1':return self.respond(403)
+                self.json(200,{})
+                threading.Thread(target=self.quit_studio,daemon=True).start()
+                return
             if name=='/projects':
                 with lock:return self.json(201,projects.create(data,obj.get('name')))
             if name=='/routes/manager':

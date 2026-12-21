@@ -138,7 +138,7 @@ function foldersFor(paths){
 }
 function resourceTree(root,entries,query,scope,open){
  const paths=new Map([['',root]])
- for(const path of foldersFor(entries.map(entry=>entry.folder))){
+ for(const path of foldersFor([...entries.map(entry=>entry.folder),...(!query&&scope==='pages'?settings.pageFolders||[]:[])])){
   const parts=path.split('/'),label=parts.pop()
   const folder=el(paths.get(parts.join('/')),'details','','resourceFolder')
   el(folder,'summary',label)
@@ -203,6 +203,12 @@ function rememberEdit(entry){
 function historyStep(from,to){
  if(!from.length)return
  const [old,i,focusId]=from.pop()
+ if(i==='pages'){
+  to.push([{pages:structuredClone(pages),folders:[...(settings.pageFolders||[])]},'pages',page.name])
+  pages=old.pages;settings.pageFolders=old.folders;tabs.length=0;dirty=true
+  openPage(pages.find(candidate=>candidate.name===focusId)||pages[0])
+  return
+ }
  if(i==='theme'){
   to.push([settings.theme,'theme'])
   settings.theme=old
@@ -216,6 +222,25 @@ function historyStep(from,to){
 }
 $('undo').onclick=()=>historyStep(undos,redos)
 $('redo').onclick=()=>historyStep(redos,undos)
+function rememberPages(){
+ rememberEdit([{pages:structuredClone(pages),folders:[...(settings.pageFolders||[])]},'pages',page.name])
+}
+function changePageName(removePage=false){
+ const current=page.name
+ if(removePage&&pages.length===1)return
+ const name=removePage?'':prompt('Seitenname',current)?.trim()
+ if(removePage?!confirm('Seite „'+current+'“ löschen?'):!name||pages.some(p=>p.name===name))return
+ rememberPages()
+ for(const p of pages)for(const item of p.items){
+  if(item.targets)item.targets=item.targets.map(target=>target===current?name:target)
+  for(const entry of [...(item.tabs||[]),...(item.links||[])])if(entry.target===current)entry.target=name
+  if(item.destination===current)item.destination=name
+  for(const entry of item.actions||[])if(entry[0]==='Assign33'&&entry[1]===current)entry[1]=name
+ }
+ if(removePage)pages=pages.filter(p=>p!==page)
+ else page.name=name
+ tabs.length=0;openPage(removePage?pages[0]:page)
+}
 let frameTrail=[]
 function finishPage(){
  desk.classList.remove('loadingValues')
@@ -366,6 +391,15 @@ function list(){
  const b=btn(root,'',f,active?'active':'');icon(b,k);el(b,'span',name);b.title=name;return b
  }
  if(pane==='pages'){
+ btn(root,'Ordner anlegen',()=>{
+  const folder=prompt('Ordnerpfad',pageFolder(page))?.split('/').map(part=>part.trim()).filter(Boolean).join('/')
+  if(!folder||foldersFor([...pages.map(pageFolder),...(settings.pageFolders||[])]).includes(folder))return
+  rememberPages();settings.pageFolders=[...(settings.pageFolders||[]),folder]
+  for(const path of foldersFor([folder]))expandedFolders.add('pages/'+path)
+  list()
+ })
+ btn(root,'Seite umbenennen',()=>changePageName())
+ btn(root,'Seite löschen',()=>changePageName(true)).disabled=pages.length===1
  const entries=pages.map(p=>({name:p.name,folder:pageFolder(p),active:p===page,icon:pageInterface(p).length?'layers':'pages',page:p}))
  const filtered=entries.filter(entry=>(entry.folder+'/'+entry.name).toLowerCase().includes(q))
  const move=btn(root,'Seite in Ordner verschieben',()=>editFolder())
@@ -1683,16 +1717,18 @@ function paint(parent,p,sx,sy,args,stack){
   box.dataset.design=design
   box.dataset.feedback=feedback===true?'on':feedback===false?'off':'unknown'
   box.replaceChildren()
-  el(box,'span',i.text||design)
+  box.dataset.controlAlign=i.controlAlign||'Mitte'
+  box.style.setProperty('--control-size',Math.max(1,Math.min(i.h*sy*.66,i.w*sx*.52))+'px')
+  if(i.showControlLabel!==false)el(box,'span',i.text||design)
   const momentary=i.kind==='PushSwitch'&&!i.feedback
   const label=feedback===undefined||feedback===null?'Keine Rückmeldung':
    momentary?(feedback?'Gedrückt':'Drücken'):(feedback===true?'Ein':'Aus')
-  el(box,'small',label)
+  if(i.showFeedback)el(box,'small',feedback===true?(i.feedbackOn??(momentary?'Gedrückt':'Ein')):
+   feedback===false?(i.feedbackOff??(momentary?'Drücken':'Aus')):(i.feedbackUnknown??label))
   if(preview){
    box.dataset.command=resolve(i.command,args)||key
    const pending=pendingWrites.has(box.dataset.command)
    box.setAttribute('aria-busy',String(pending))
-   el(box,'span','Warte auf Bestätigung','writePending').hidden=!pending
   }
  }
  if(preview&&p.name==='FrameFktTaste'&&i.kind==='Rectangle'&&valueAt(resolve('stFunktionTaster.bFnkt',args))===true){
@@ -1971,7 +2007,7 @@ function floorOverview(){
 
 
 const introKey='twinvis.intro.'+project
-$('deviceWidth').onchange=draw
+$('deviceWidth').onchange=fit
 function emptyPageGuide(){
  if(preview||page.items.length||localStorage.getItem(introKey)==='hidden')return
  const guide=el(canvas,'section','','emptyGuide')
@@ -2105,7 +2141,8 @@ function draw(){
  tableDependencies.clear()
  const w=desk.clientWidth,h=desk.clientHeight
  const pad=production?0:16
- const scaleX=(w-2*pad)/page.w,scaleY=(h-2*pad)/page.h
+ const device=!production&&Number($('deviceWidth').value)
+ const scaleX=Math.min(w-2*pad,device||Infinity)/page.w,scaleY=(h-2*pad)/page.h
  const cover=preview&&runtimeFrame()==='Ausfüllen'&&!manual
  scale=manual||Math.max(.001,cover?Math.max(scaleX,scaleY):preview&&runtimeFrame()==='Originalgröße'?1:Math.min(scaleX,scaleY))
  const origin=(available,size)=>cover?(available-size*scale)/2:Math.max(pad,(available-size*scale)/2)
@@ -2174,7 +2211,7 @@ function editFolder(){
  const dialog=$('folderDialog')
  $('folderName').value=pageFolder(page)
  $('folderChoices').replaceChildren()
- for(const path of foldersFor(pages.map(pageFolder)))el($('folderChoices'),'option',path)
+ for(const path of foldersFor([...pages.map(pageFolder),...(settings.pageFolders||[])]))el($('folderChoices'),'option',path)
  $('folderTitle').textContent=page.name+' verschieben'
  dialog.showModal();$('folderName').select()
 }
@@ -2271,6 +2308,12 @@ function inspect(){
  if(i.tableOwner)btn(a,'Zur Tabelle',()=>select(page.items.find(t=>t.id===i.tableOwner)))
  const text=group('Inhalt')
  field(text,'Name','alias');field(text,'Beschriftung','text');field(text,'Tooltip','hint')
+ btn(text,'Element umbenennen',()=>{
+  const name=prompt('Elementname',i.alias||i.text||'')?.trim()
+  if(name===undefined)return
+  snapshot();i.alias=name;inspect();draw();list()
+ })
+ btn(text,'Ausgewählte Elemente löschen',remove).disabled=![...selection].some(item=>!item.locked)
  if(i.kind==='Image'){
   const images=project==='homeautomation'?Array.from({length:18},(_,n)=>'asset'+n+'.png'):[]
   const available=[...new Set(['',...images,...pages.flatMap(p=>p.items.map(item=>item.image).filter(Boolean))])]
@@ -2296,7 +2339,11 @@ function inspect(){
  }
  const data=group('Datenbindung')
  p.insertBefore(data.parentElement,a.parentElement)
- field(data,'Variable','bind','','bind')
+ const binding=field(data,'Variable','bind','','bind')
+ const numeric=['Slider','SpinControl','ComboBoxInteger','Meter360','Gauge','BarGauge','Level','Trend','Thermostat','Blind','DigitalDisplay']
+ const expected=['Button','Checkbox','PushSwitch','RotarySwitch','SignalLamp','DipSwitch'].includes(i.kind)?'BOOL':
+  numeric.includes(i.kind)?'Numerischer SPS-Typ':i.kind==='StatusField'?'BOOL oder ENUM':i.kind==='Table'?'ARRAY':''
+ if(expected){binding.placeholder=expected;el(data,'small','Variable erwartet: '+expected,'fieldHint')}
  if(i.kind==='StatusField'){
   field(data,'Statusnamen (optional)','statusLabels').placeholder='0=Aus, 1=Bereit, 2=Störung'
  }
@@ -2324,6 +2371,12 @@ function inspect(){
   const designs=Object.keys(controlDesigns).filter(name=>(controlDesigns[name]==='PushSwitch')===(i.kind==='PushSwitch'))
   field(data,'Design','design',i.kind==='RotarySwitch'?'Drehschalter':'',['',...designs])
   field(data,'Rückmeldung','feedback','','bind').placeholder='Optional · BOOL'
+  field(data,'Beschriftung anzeigen','showControlLabel',true)
+  field(data,'Zustandstext anzeigen','showFeedback',false)
+  field(data,'Text bei TRUE','feedbackOn','Ein')
+  field(data,'Text bei FALSE','feedbackOff','Aus')
+  field(data,'Text ohne Rückmeldung','feedbackUnknown','Keine Rückmeldung')
+  field(data,'Schalter ausrichten','controlAlign','Mitte',['Links','Mitte','Rechts'])
  }
  if(i.command)field(data,'Schaltvariable','command','','bind')
  if(i.kind==='Table'){
@@ -2911,6 +2964,11 @@ if(!preview)request('/projects',undefined,false).then(entries=>{
  const found=entries.find(e=>e.id===project)
  if(found){$('projectButton').textContent=found.name;document.title=found.name+' · TwinVis Studio'}
 }).catch(()=>{})
+$('quitStudio').onclick=async()=>{
+ if(!confirm((dirty?'Ungespeicherte Änderungen gehen verloren. ':'')+'Studio und seine LAN-Runtimes beenden?'))return
+ try{await request('/studio/quit',{},false);document.body.replaceChildren();el(document.body,'p','TwinVis Studio wurde beendet.')}
+ catch(error){status(error.message)}
+}
 for(const theme of themes)el($('projectTheme'),'option',theme)
 $('projectTheme').onchange=()=>{
  rememberEdit([settings.theme,'theme'])

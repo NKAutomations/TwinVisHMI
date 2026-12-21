@@ -177,6 +177,12 @@ dialog textarea{display:block;width:100%;min-height:180px;padding:12px;border:1p
 [data-design="Wippschalter"][data-feedback=on]::before,.preview .DipSwitch[aria-checked=true]::before{background:radial-gradient(circle at 70% 50%,white 28%,transparent 31%),#058463}
 [data-design="Leuchttaster"]::before{box-shadow:inset 0 0 0 .18em #89e7d2,inset 0 0 0 .28em #243d55}
 [data-design] small{font-size:.85em;color:inherit}
+#canvas .item[data-control-align="Links"]{justify-content:flex-start}
+#canvas .item[data-control-align="Rechts"]{justify-content:flex-end}
+#canvas .item[data-control-align="Rechts"]::before{order:1}
+#canvas .item[data-control-align]::before{width:var(--control-size);height:var(--control-size)}
+#canvas .item[data-control-align][data-design="Wippschalter"]::before{height:calc(var(--control-size) * .6)}
+[data-control-align] span{min-width:0;overflow-wrap:anywhere}
 [data-feedback=on] small{color:#00634c;font-weight:bold}
 .preview .DipSwitch{display:flex;align-items:center;justify-content:center;gap:.5em;white-space:nowrap;background:#f1f6fa;font-weight:600}
 .preview .chosenActor{outline:2px solid #1563b7;outline-offset:2px}
