@@ -119,6 +119,18 @@ const assert=require('node:assert/strict')
   await change('X',1200)
   await change('Y',400)
   await change('Variable','Demo.On')
+  await expect(property('Variable')).toHaveAttribute('placeholder','BOOL')
+  await expect(property('Name aus Variable')).toHaveAttribute('placeholder','STRING / WSTRING')
+  await expect(page.locator('#inspector').getByText(/Variable erwartet:|Erwartet ·/)).toHaveCount(0)
+  for(const placement of ['Links','Rechts','Unten','Oben']){
+   await property('Beschriftungsposition').selectOption(placement)
+   const geometry=await page.locator('#canvas>.SignalLamp').evaluate(node=>{
+    const a=node.querySelector('.widgetCaption').getBoundingClientRect()
+    const b=node.querySelector('.signalLamp').getBoundingClientRect()
+    return {Links:a.right<=b.left,Rechts:a.left>=b.right,Oben:a.bottom<=b.top,Unten:a.top>=b.bottom}
+   })
+   assert.ok(geometry[placement],placement)
+  }
   await change('Name aus Variable','Demo.Name')
   await change('Beschriftung aus Variable','Demo.Caption')
   await property('Zustandstext anzeigen').uncheck()
@@ -343,6 +355,21 @@ const assert=require('node:assert/strict')
   await page.goto(editor+'#Wartung')
   await page.click('#tree')
   await expect(page.getByRole('button',{name:'Auswahl · INT'})).toBeVisible()
+  await page.click('#pages')
+  for(const title of ['Eine lange Seite mit vielen Aktoren','Eine andere Seite mit mehreren Registern','Werkstatt']){
+   page.once('dialog',dialog=>dialog.accept(title))
+   await page.click('#new')
+  }
+  assert.ok(await page.locator('#tabs .pageTab').evaluateAll(nodes=>nodes.every((node,index)=>
+   !index||nodes[index-1].getBoundingClientRect().right<=node.getBoundingClientRect().left)))
+  await page.selectOption('#tabActions','others')
+  await expect(page.locator('#tabs .pageTab')).toHaveCount(1)
+  await page.selectOption('#tabActions','all')
+  await expect(page.locator('#tabs .pageTab')).toHaveCount(0)
+  await expect(page.locator('#emptyWorkspace')).toBeVisible()
+  await page.locator('#list').getByRole('button',{name:'Wartung',exact:true}).click()
+  await expect(page.locator('#tabs .active')).toHaveText('Wartung')
+  await expect(page.locator('#canvas>.Table')).toBeVisible()
   assert.deepEqual(errors,[])
   console.log('PASS new HMI, four instruments, zones, setpoints, bounds, missing data, log preset and reusable tabs')
  }finally{await browser.close()}

@@ -255,8 +255,8 @@ class Gateway:
         if path in self.rules:return self.rules[path]
         if self.operations:
             from operation import pattern
-            if self.operation_mode=='imported':return self.operations.get(pattern(path))
             normalized=path.lower().lstrip('.')
+            if self.operation_mode=='imported':return self.operations.get(normalized) or self.operations.get(pattern(path))
             if normalized in self.operations:return self.operations[normalized]
             for matcher,rule in self.operation_patterns.get(pattern(normalized),[]):
                 if matcher.fullmatch(normalized):return rule
@@ -265,7 +265,16 @@ class Gateway:
     def write_one(self,path,value,*,pulse=False,toggle=False,hold=False):
         rule=self.write_rule(path)
         if not rule:raise PermissionError('Kein freigegebenes Symbol')
-        if rule.get('mode','value')!=('hold' if hold else 'pulse' if pulse else 'value'):
+        if rule.get('mode')=='function':
+            if not (toggle or hold) or pulse:
+                raise PermissionError('Funktion erfordert Tasten oder Umschalten')
+            # Always allow the managed release after a mode change.
+            if toggle or value is True:
+                mode_path=path.rsplit('.',1)[0]+'.iMode'
+                mode=self.read_many([mode_path])['values'].get(mode_path)
+                if type(mode) is not int or mode!=(1 if toggle else 0):
+                    raise PermissionError('Funktionsmodus fehlt oder hat sich geändert')
+        elif rule.get('mode','value')!=('hold' if hold else 'pulse' if pulse else 'value'):
             raise PermissionError('Befehlstyp passt nicht zur Freigabe')
         if (pulse or hold) and ((not rule.get('managedRelease') and rule.get('plcTimeoutVerified') is not True) or rule['type']!='BOOL'):
             raise PermissionError('PLC-Timeout für Taster nicht bestätigt')
@@ -323,7 +332,7 @@ class Gateway:
     def begin_hold(self,path):
         rule=self.write_rule(path) or {}
         limit=rule.get('maxHoldMs')
-        if rule.get('mode')!='hold' or not (rule.get('managedRelease') or rule.get('plcTimeoutVerified') is True):
+        if rule.get('mode') not in ('hold','function') or not (rule.get('managedRelease') or rule.get('plcTimeoutVerified') is True):
             raise PermissionError('Taster nicht freigegeben')
         if type(limit)!=int or not 100<=limit<=3000:raise ValueError('Tastergrenze 100–3000 ms erwartet')
         if path in self.holds:raise ValueError('Taste bereits gedrückt')

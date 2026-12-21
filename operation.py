@@ -147,18 +147,37 @@ def project_rules(folder, published=False, *, snapshot=None):
                 rule=dict(type='BOOL',mode='value')
             elif event in ('Eingabe','Wert setzen'):
                 rule=dict(type='SCALAR',mode='value',min=item.get('min'),max=item.get('max'))
-            if rule:add(binding,scope,inputs,rule)
+            if rule:add(binding,scope,inputs,guard_function_control(item,rule))
 
     for page in pages.values():
         scope={param['name'].lower():'!' for param in page.get('interface') or []}
         visit(page,scope,set(),())
     return combine(candidates)
 
+def guard_function_control(item,rule):
+    """Recognize the two mutually exclusive controls of a TwinCAT function key."""
+    expected={'PushSwitch':('hold',0),'RotarySwitch':('value',1)}.get(item['kind'])
+    if not expected or rule['type']!='BOOL' or rule['mode']!=expected[0]:
+        return rule
+    binding=item.get('bind','')
+    if not binding.lower().endswith('.bfnkt'):
+        return rule
+    prefix=binding.rsplit('.',1)[0].lower()
+    condition=re.sub(r'\s+', '', item.get('disabledWhen','')).lower()
+    if condition==f'({prefix}.imode<>{expected[1]})':
+        return dict(rule,functionMode=expected[1])
+    return rule
+
+
 def combine(candidates):
     result={}
     for path,rules in candidates.items():
         types={r['type'] for r in rules}-{'SCALAR'}
         modes={r['mode'] for r in rules}
+        if (types=={'BOOL'} and modes=={'hold','value'} and path.endswith('.bfnkt')
+                and all(r.get('functionMode')==(0 if r['mode']=='hold' else 1) for r in rules)):
+            result[path]=dict(type='BOOL',mode='function',maxHoldMs=750,managedRelease=True)
+            continue
         if len(types)>1 or len(modes)!=1:continue
         rule=dict(rules[0],type=next(iter(types),'SCALAR'))
         if rule['type']!='BOOL' and any('min' in r for r in rules):
@@ -179,6 +198,8 @@ def action_rules(folder):
     project=json.loads((folder/'project.json').read_bytes())
     pages={page['name']:{i['id']:i for i in page['items']} for page in project}
     candidates=defaultdict(list)
+    catalog=folder/'types.json'
+    constants=json.loads(catalog.read_bytes()).get('constants',{}) if catalog.is_file() else {}
     with (folder/'Bindungen.csv').open(encoding='utf-8-sig',newline='') as source:
         for row in csv.DictReader(source,delimiter=';'):
             if row['Feld']=='index' or row['Befund'].startswith('Altbindung'):continue
@@ -205,7 +226,16 @@ def action_rules(folder):
                         rule['values']=[int(n) for n in element['options'] if str(n).lstrip('-').isdigit()]
                 elif typ.startswith(('STRING','WSTRING')):rule=dict(type=typ,mode='value')
             if rule and re.fullmatch(r'[a-z_]\w*(?:\[\])*(?:\.[a-z_]\w*(?:\[\])*)*',pattern(row['Ausdruck'])):
-                candidates[pattern(row['Ausdruck'])].append(rule)
+                rule=guard_function_control(element,rule)
+                key=pattern(row['Ausdruck'])
+                if 'functionMode' in rule:
+                    def index(match):
+                        token=match[0][1:-1].lower()
+                        return '['+str(constants.get(token,token))+']'
+                    key=POSITION.sub(index,row['Ausdruck']).lower().lstrip('.')
+                    if not SYMBOL.fullmatch(key) or '[]' in key:
+                        continue
+                candidates[key].append(rule)
     return combine(candidates)
 
 def bounds(element,actions):

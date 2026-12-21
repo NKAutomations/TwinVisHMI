@@ -2,6 +2,12 @@
 
 ## Aktueller Einstieg
 
+### Feinschliff nach 0.1.6
+
+- Typanforderungen stehen im Variablenfeld und im Tooltip. Für Beschriftungen stehen unter Darstellung vier Positionen und der bisherige Standard Automatisch zur Wahl. Lange Seitennamen werden gekürzt. Im Reitermenü lassen sich alle, andere oder rechts liegende Seiten schließen und offene Seiten direkt auswählen.
+- Die Freigabe für Funktionstasten entfiel bisher, weil Taster und Drehschalter auf dasselbe BOOL schreiben. Der Import und die Projektregeln erkennen jetzt das wechselseitig gesperrte Paar. Der Server liest vor dem Schalten den aktuellen Modus und erlaubt das Loslassen auch nach Moduswechsel. Die lokale Prüfung ergab 20 konkrete Funktionsbindungen einschließlich des gemeldeten Falls.
+- Bestanden sind test_write.py mit simuliertem ADS und die Edge-Tests instruments, projects, shared_frame und runtime_input. Beschriftungspositionen wurden an einer Lampe geprüft. Keine echte SPS geschaltet. Offen bleiben der Gerätetest der Funktionstasten mit neuer ADS-Sitzung und die Sichtprüfung weiterer Elementgrößen.
+
 **Nächster Schritt Referenzfälle aus der Hausvisu einzeln abnehmen.** Priorität haben die importierten Tabellenaktionen für Quittierung und Dialoge sowie Zeitprogramme und Diagnose. Die erweiterte synthetische Kette aus leerem Projekt ist erneut vollständig durchgelaufen. Einzelbelege und verbleibende Grenzen stehen unten.
 
 ## Laufender Stand H00 und H01

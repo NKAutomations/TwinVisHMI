@@ -108,7 +108,11 @@
 <select id="deviceWidth" aria-label="Vorschau für responsive Seiten"><option value="">Arbeitsfläche</option><option value="390">Smartphone · 390</option><option value="768">Tablet · 768</option><option value="1280">Desktop · 1280</option></select>
 <button id="dock" data-icon="panel" title="Eigenschaften ein-/ausblenden"></button><button id="focus" data-icon="focus" title="Arbeitsfläche maximieren · F8"></button>
 </nav>
+<div id="tabStrip">
 <div id="tabs"></div>
+<select id="tabActions" aria-label="Reiter verwalten" title="Offene Reiter verwalten"></select>
+</div>
+<section id="emptyWorkspace" hidden><strong>Keine Seite geöffnet</strong><button id="browsePages">Seiten anzeigen</button><button id="createPage">Neue Seite</button></section>
 <nav id="pathBar" aria-label="Bearbeitungspfad"></nav>
 <dialog id="dropDialog"><form method="dialog"><nav><strong>Anzeige oder Bedienung auswählen</strong><button title="Schließen" data-icon="close"></button></nav></form>
 <p id="dropPath"></p><div id="dropOptions" class="actions"></div></dialog>

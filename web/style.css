@@ -317,3 +317,31 @@ body[data-theme=Retro] .measurement:not([data-theme]),.measurement[data-theme=Re
 
 .polygonPoint{position:absolute;width:15px;height:15px;padding:0;transform:translate(-50%,-50%);border:2px solid #fff;background:#13736e;border-radius:50%;cursor:move;touch-action:none}
 body:not(.preview) #canvas>.Polygon>.polygonPoint{pointer-events:auto}
+
+#tabStrip{display:flex;align-items:center;min-width:0;background:#f2f5fa;flex:none;border-bottom:1px solid var(--line)}
+#tabStrip #tabs{flex:1;min-width:0;border:0;overscroll-behavior-x:contain}
+#tabActions{flex:0 0 112px;width:112px;min-width:0;margin:0 4px;height:29px;font-size:12px}
+#tabs .pageTab{display:flex;align-items:center;flex:0 0 auto;max-width:min(235px,65vw);height:100%;border-right:1px solid var(--line)}
+#tabs .currentTab{background:white;box-shadow:inset 0 2px var(--blue)}
+#tabs .pageTab button{min-width:0;border:0;padding:0 6px;background:transparent;gap:4px}
+#tabs .pageTab button:hover{background:#dfeafa}
+#tabs .pageTab .tabTitle{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:inherit;padding:0}
+#tabs .pageTab .closeTab{flex:none;width:26px;height:26px;margin-right:3px;font-size:18px;border-radius:4px}
+.preview #tabStrip,.production #tabStrip,.workspaceClosed :is(#tabStrip,#desk,#pathBar,#bar,#propBar){display:none}
+#emptyWorkspace{flex:1;display:grid;align-content:center;justify-items:center;gap:12px}
+#inspector .fieldbind{min-width:0;display:grid;grid-template-columns:minmax(0,1fr) 32px}
+#inspector .fieldbind input{min-width:0}
+#canvas .item[data-caption]{--caption-gap:1.55em}
+#canvas .item[data-caption]>.widgetCaption,#canvas .item[data-caption]>.boundCaption{position:absolute;margin:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25;pointer-events:none}
+#canvas .item[data-caption=Oben]{padding-top:var(--caption-gap)}
+#canvas .item[data-caption=Unten]{padding-bottom:var(--caption-gap)}
+#canvas .item[data-caption=Links]{padding-left:var(--caption-side)}
+#canvas .item[data-caption=Rechts]{padding-right:var(--caption-side)}
+#canvas .item[data-caption=Oben]>:is(.widgetCaption,.boundCaption),#canvas .item[data-caption=Unten]>:is(.widgetCaption,.boundCaption){left:3%;width:94%;text-align:center;top:3%;bottom:auto}
+#canvas .item[data-caption=Unten]>:is(.widgetCaption,.boundCaption){top:auto;bottom:3%}
+#canvas .item[data-caption=Links]>:is(.widgetCaption,.boundCaption),#canvas .item[data-caption=Rechts]>:is(.widgetCaption,.boundCaption){width:39%;left:1%;top:50%;transform:translateY(-50%);text-align:center}
+#canvas .item[data-caption=Rechts]>:is(.widgetCaption,.boundCaption){right:1%;left:auto}
+#canvas .item[data-text-position=Oben]{align-items:start}
+#canvas .item[data-text-position=Unten]{align-items:end}
+#canvas .item[data-text-position=Links]{justify-items:start;text-align:left}
+#canvas .item[data-text-position=Rechts]{justify-items:end;text-align:right}

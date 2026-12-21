@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.7
+
+- Variablentypen erscheinen direkt im Eingabefeld und als Tooltip. Die Beschriftungsposition lässt sich unter Darstellung wählen.
+- Lange Seitennamen überlappen sich nicht mehr. Das Reitermenü schließt alle, andere oder rechts liegende Reiter.
+- Gemeinsame Funktionstasten für Tast- und Schaltbetrieb berücksichtigen den aktuellen SPS-Modus bei der Schreibfreigabe.
+
 ## 0.1.6
 
 - Typisierte lokale HMI-Variablen, Aktionsfolgen und indizierte Detail-Frames.
@@ -61,3 +67,4 @@ Erste Ausgabe von TwinVis Studio für Windows x64.
 - Der Trend hält seine Messreihe für die laufende Browsersitzung. Zusammengesetzte Werkzeugpakete mit verwalteten DUT-Abhängigkeiten sind noch in Arbeit.
 - ADS- und LAN-Funktionen wurden automatisiert mit isolierten Zielen geprüft. Die vollständige Abnahme importierter Projekte und der Betrieb auf einem zweiten physischen LAN-Gerät stehen noch aus.
 - Hausprojekte, Routen, Kennwörter, Zertifikate und Anlagenprotokolle gehören in die lokale Installation.
+

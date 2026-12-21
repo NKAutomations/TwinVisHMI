@@ -54,3 +54,33 @@ second=g.begin_hold(path)
 g.holds[path][1].join(timeout=1)
 assert second['verified'] and path not in g.holds and g.io.data==b'\0'
 print('PASS momentary press, explicit release, token isolation and timeout')
+
+# Two controls share a BOOL but are enabled in mutually exclusive PLC modes.
+from operation import guard_function_control, combine
+key='fixture[5].key.bfnkt'
+controls=[]
+for kind,mode,number in [('PushSwitch','hold',0),('RotarySwitch','value',1)]:
+    controls.append(guard_function_control(
+        dict(kind=kind,bind='key.bFnkt',disabledWhen=f'(key.iMode<> {number})'),
+        dict(type='BOOL',mode=mode)))
+assert not combine({key:[controls[0],dict(type='BOOL',mode='value')]})
+g.rules={}
+g.operations=combine({key:controls})
+g.operation_mode='imported'
+g.cache[key]=(key,'BOOL',0x4020,24,1,0,33)
+g.names[key]=key
+assert g.write_rule('fixture[6].key.bfnkt') is None
+mode_path='fixture[5].key.iMode'
+read=g.read_many
+mode=0
+g.read_many=lambda paths: {'values':{mode_path:mode}} if paths==[mode_path] else read(paths)
+press=g.begin_hold(key)
+mode=1
+assert g.end_hold(key,press['token'])['verified']
+assert g.write_one(key,None,toggle=True)['value'] is True
+assert g.write_one(key,None,toggle=True)['value'] is False
+for mode in (0,2,None,False):
+    try:g.write_one(key,None,toggle=True)
+    except PermissionError:pass
+    else:raise AssertionError('Toggle outside rotary mode')
+print('PASS function selector, mode change on release, missing mode and index isolation')

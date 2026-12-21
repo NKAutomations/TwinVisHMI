@@ -103,16 +103,59 @@ $('float').onclick=()=>{layout.floating=!layout.floating;$('right').removeAttrib
 $('restore').onclick=()=>{Object.assign(layout,{left:280,right:264,hideLeft:false,hideRight:false,floating:false});$('right').removeAttribute('style');arrange();fit()}
 $('dock').onclick=()=>{layout.hideRight=!layout.hideRight;arrange()}
 $('focus').onclick=()=>{layout.hideLeft=layout.hideRight=!(layout.hideLeft&&layout.hideRight);arrange()}
+function closeTabs(names){
+ const remaining=tabs.filter(name=>!names.includes(name))
+ tabs.splice(0,tabs.length,...remaining)
+ if(tabs.length){
+  if(tabs.includes(page.name))refreshTabs()
+  else openPage(pages.find(candidate=>candidate.name===tabs.at(-1)))
+  return
+ }
+ selection.clear();selected=null;bindObj=null
+ $('tabs').replaceChildren()
+ body.classList.add('workspaceClosed')
+ $('emptyWorkspace').hidden=false
+ $('inspector').replaceChildren()
+ showPane('pages')
+ status('Alle Reiter geschlossen')
+}
+$('browsePages').onclick=()=>showPane('pages')
+$('createPage').onclick=()=>$('new').click()
+$('tabActions').onchange=event=>{
+ const choice=event.target.value
+ event.target.selectedIndex=0
+ if(choice==='all')closeTabs([...tabs])
+ else if(choice==='others')closeTabs(tabs.filter(name=>name!==page.name))
+ else if(choice==='right')closeTabs(tabs.slice(tabs.indexOf(page.name)+1))
+ else if(choice.startsWith('page:'))openPage(pages.find(candidate=>candidate.name===choice.slice(5)))
+}
 function refreshTabs(){
  if(preview)return
+ body.classList.remove('workspaceClosed')
+ $('emptyWorkspace').hidden=true
  if(!tabs.includes(page.name))tabs.push(page.name)
+ const menu=$('tabActions')
+ menu.replaceChildren()
+ for(const [text,value,disabled] of [['Reiter ('+tabs.length+')',''],['Alle schließen','all'],['Andere schließen','others',tabs.length<2],['Rechts schließen','right',tabs.at(-1)===page.name]]){
+  const option=el(menu,'option',text)
+  option.value=value;option.disabled=!!disabled
+ }
+ const choices=el(menu,'optgroup')
+ choices.label='Seite öffnen'
  $('tabs').replaceChildren()
  for(const n of tabs){
- const b=btn($('tabs'),n,()=>openPage(pages.find(p=>p.name===n)),n===page.name?'active':'')
- icon(b,'pages')
- if(tabs.length>1)el(b,'span','×').onclick=e=>{e.stopPropagation();tabs.splice(tabs.indexOf(n),1);if(n===page.name)openPage(pages.find(p=>p.name===tabs.at(-1)));else refreshTabs()}
- if(n===page.name)b.scrollIntoView({block:'nearest',inline:'nearest'})
+  el(choices,'option',n).value='page:'+n
+  const tab=el($('tabs'),'div','','pageTab'+(n===page.name?' currentTab':''))
+  const b=btn(tab,'',()=>openPage(pages.find(p=>p.name===n)),n===page.name?'active':'')
+  icon(b,'pages')
+  el(b,'span',n,'tabTitle')
+  b.title=n
+  if(n===page.name)b.setAttribute('aria-current','page')
+  const close=btn(tab,'×',()=>closeTabs([n]),'closeTab')
+  close.title=n+' schließen'
+  close.setAttribute('aria-label',close.title)
  }
+ $('tabs').querySelector('.currentTab')?.scrollIntoView({block:'nearest',inline:'nearest'})
 }
 const expandedFolders=new Set()
 function folderPath(value){
@@ -405,6 +448,7 @@ function changeComponentVersion(item,current,tool){
  inspect();draw();list()
 }
 function add(kind,x,y,preset=null,binding=''){
+ if(body.classList.contains('workspaceClosed'))openPage(page)
  const kindSize={Histogram:[420,200],SignalLamp:[180,140],Gauge:[280,230],BarGauge:[300,104],Level:[170,265],Drawer:[360,250],TabControl:[480,300],Table:[420,300],Blind:[240,220],Thermostat:[260,145],Trend:[410,230],PageMenu:[280,180]}
  const [defaultWidth,defaultHeight]=kindSize[kind]||[220,60]
  const component=preset?.component
@@ -927,7 +971,7 @@ function writeMode(path){
  if(!rules)return
  const normalized=path.replace(/^\./,'').toLowerCase()
  const shape=normalized.replace(/\[[^\[\]]+\]/g,'[]')
- if(live.operationMode!=='project')return rules[shape]
+ if(live.operationMode!=='project')return rules[normalized]||rules[shape]
  if(rules[normalized])return rules[normalized]
  if(!operationMatchers.has(rules)){
   const grouped=new Map()
@@ -946,6 +990,7 @@ function canWrite(key,operation='write'){
  if(!live)return true
  if(liveFailure)return false
  const mode=writeMode(key)
+ if(mode==='function')return operation==='press'||operation==='toggle'
  const pulse=live.pulses?.includes(key)||mode==='pulse'
  const hold=live.holds?.includes(key)||mode==='hold'
  if(operation==='press')return !!hold
@@ -1264,7 +1309,7 @@ function renderTrend(box,item,path,value){
  box.dataset.samples=String(series.filter(point=>point.value!==null).length)
  box.dataset.gaps=String(series.filter(point=>point.value===null).length)
  const heading=el(box,'div','','trendHeading')
- el(heading,'strong',item.text||'Trend')
+ el(heading,'strong',item.text||'Trend','widgetCaption')
  el(heading,'span',m.label)
  const plot=el(box,'canvas')
  plot.width=500;plot.height=160
@@ -2021,7 +2066,7 @@ function paint(parent,p,sx,sy,args,stack){
   box.replaceChildren()
   box.dataset.controlAlign=i.controlAlign||'Mitte'
   box.style.setProperty('--control-size',Math.max(1,Math.min(i.h*sy*.66,i.w*sx*.52))+'px')
-  if(i.showControlLabel!==false)el(box,'span',i.text||design)
+  if(i.showControlLabel!==false)el(box,'span',i.text||design,'widgetCaption')
   const momentary=i.kind==='PushSwitch'&&!i.feedback
   const label=feedback===undefined||feedback===null?'Keine Rückmeldung':
    momentary?(feedback?'Gedrückt':'Drücken'):(feedback===true?'Ein':'Aus')
@@ -2036,6 +2081,21 @@ function paint(parent,p,sx,sy,args,stack){
  if(i.captionPath&&['Slider','Potentiometer360','SpinControl','ComboBoxInteger','Image','Table','Frame','TabControl','PageMenu','Histogram'].includes(i.kind)){
   const title=String(caption??i.text??'')
   if(title)el(box,'span',title,'boundCaption')
+ }
+ if(i.captionPosition&&i.captionPosition!=='Automatisch'){
+  const captionNode=box.querySelector(':scope > .widgetCaption,:scope > .boundCaption,:scope > .trendHeading > .widgetCaption')
+  if(captionNode){
+   if(i.kind==='Trend')box.prepend(captionNode)
+   box.dataset.caption=i.captionPosition
+   box.style.setProperty('--caption-side',i.w*sx*.42+'px')
+   if(design){
+    const vertical=['Oben','Unten'].includes(i.captionPosition)
+    const freeHeight=i.h*sy-(vertical?i.size*sy*1.95:0)
+    box.style.setProperty('--control-size',Math.max(1,Math.min(freeHeight*.72,i.w*sx*.44))+'px')
+   }
+  }else if(['Button','Checkbox','PushSwitch','Label','Textfield','Rectangle','GroupBox'].includes(i.kind)){
+   box.dataset.textPosition=i.captionPosition
+  }
  }
  if(preview&&p.name==='FrameFktTaste'&&i.kind==='Rectangle'&&valueAt(resolve('stFunktionTaster.bFnkt',args))===true){
   box.style.background='#ceefe2';box.style.color='#0f5040'
@@ -2456,7 +2516,7 @@ function scrollAreas(){
 }
 desk.addEventListener('focusout',flushDeferredDraw)
 function draw(){
- if(dragging)return
+ if(dragging||body.classList.contains('workspaceClosed'))return
  if(runtimePointers.size&&page.name===renderedPage){deferredDraw=true;return}
  if(live&&page.name===renderedPage&&desk.querySelector('input:focus,select:focus')){deferredDraw=true;return}
  deferredDraw=false
@@ -2526,7 +2586,7 @@ function paste(){
 }
 function duplicate(){clipboard=structuredClone([...selection]);paste()}
 window.addEventListener('keydown',e=>{
- if(preview||document.querySelector('dialog[open]')||e.target.matches('input,select,textarea'))return
+ if(preview||body.classList.contains('workspaceClosed')||document.querySelector('dialog[open]')||e.target.matches('input,select,textarea'))return
  const k=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey
  const shortcuts=ctrl?{s:()=>$('save').click(),z:()=>$('undo').click(),y:()=>$('redo').click(),d:duplicate,c:()=>clipboard=structuredClone([...selection]),v:paste,a:()=>{selection.clear();page.items.forEach(i=>selection.add(i));selected=page.items.at(-1);inspect();handles()}}:
  {delete:remove,escape:()=>{select(null);pan(false)},f:fit,f8:()=>$('focus').click(),h:()=>pan(true),v:()=>pan(false),' ':()=>space=true,'+':()=>$('plus').click(),'-':()=>$('minus').click()}
@@ -2556,7 +2616,7 @@ $('movePage').onclick=()=>{
  $('filter').value='';revealPage();showPane('pages');inspect()
 }
 function inspect(){
- if(preview)return
+ if(preview||body.classList.contains('workspaceClosed'))return
  showPath()
  const p=$('inspector'),i=selected||page
  const scroll=p.ref===i?p.scrollTop:0;
@@ -2580,7 +2640,8 @@ function inspect(){
  if(opts==='bind'){
  if(key!=='bind'&&obj===i){
   const type={captionPath:'STRING / WSTRING',namePath:'STRING / WSTRING',setpoint:'Numerisch',targetValue:'Numerisch',index:'Ganzzahl'}[key]||'BOOL'
-  el(l,'small','Erwartet · '+type,'fieldHint')
+  f.placeholder=type
+  f.title=title+' · '+type
  }
  f.onfocus=()=>{bindObj=obj;bindKey=key}
  const b=btn(container,'',()=>{bindObj=obj;bindKey=key;showPane('tree')})
@@ -2686,7 +2747,8 @@ function inspect(){
  const numeric=['Potentiometer360','Slider','SpinControl','ComboBoxInteger','Meter360','Gauge','BarGauge','Level','Trend','Thermostat','Blind','DigitalDisplay']
  const expected=['Button','Checkbox','PushSwitch','RotarySwitch','SignalLamp','DipSwitch'].includes(i.kind)?'BOOL':
   numeric.includes(i.kind)?'Numerischer SPS-Typ':i.kind==='StatusField'?'BOOL oder ENUM':i.kind==='Table'?'ARRAY':i.kind==='Histogram'?'ARRAY numerischer Werte':'BOOL, Zahl oder Text'
- if(expected){binding.placeholder=expected;el(data,'small','Variable erwartet: '+expected,'fieldHint')}
+ binding.placeholder=expected
+ binding.title='Variable · '+expected
  if(['StatusField','ComboBoxInteger'].includes(i.kind)){
   const lists=settings.textLists||[]
   const pick=field(data,'Projekttextliste','textListId','',['',...lists.map(list=>list.id)])
@@ -2820,7 +2882,7 @@ function inspect(){
   for(const param of declared){
    const input=field(container,param.name,param.name,'','bind',args)
    input.title=param.direction+' '+iecType(param.type,param.dims)
-   el(container,'small',input.title,'fieldHint')
+   input.placeholder=iecType(param.type,param.dims)
    const check=el(container,'small','','binding-check')
    const update=()=>{
     const verdict=checkFrameBinding(param,input.value,page)
@@ -2951,6 +3013,10 @@ function inspect(){
   })
  }
  const style=group('Darstellung')
+ if(!['Line','Polygon'].includes(i.kind)){
+  field(style,'Beschriftungsposition','captionPosition','Automatisch',['Automatisch','Oben','Unten','Links','Rechts'])
+ }
+
  field(style,'Designfamilie','theme','',['',...themes])
  field(style,'Fläche','fill','#ffffff','color');field(style,'Textfarbe','color','#24394b','color')
  field(style,'Rahmen','stroke','#c2d0db','color');field(style,'Linienstärke','border',1)
