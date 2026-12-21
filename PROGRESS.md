@@ -9,6 +9,12 @@
 - VERSION steuert Paketnamen, Launcher-Dateiversion und Versionsausgabe. Die README enthält Schnellstart, ADS-Inbetriebnahme, LAN-Betrieb und Update-Anleitung. Änderungen und Grenzen stehen im Changelog.
 - Das portable Windows-Paket enthält eine leere Installation mit Runtime und Python. Der Starttest aus der Entpackung prüft unter anderem Editor, Werkzeugmodul und Netzwerkdialog. Die Anlage und alle Betriebsdaten bleiben lokal.
 
+## Patch 0.1.2 · TwinCAT-Pfade und Routen
+
+- Gemeinsame Erkennung für Routenmanager, StaticRoutes.xml, TcXaeMgmt und x64-ADS-DLL. Sie berücksichtigt registrierte Pfade und Standardinstallationen für 4024 und 4026.
+- Routenanlage verwendet die verfügbaren Beckhoff-Parameter. Wenn der lokale Cmdlet-Aufruf ohne Zugangsdaten nicht unterstützt wird, öffnet TwinVis den Routenmanager und zeigt die weiteren Schritte.
+- Tests verwenden temporäre Installationspfade, ein simuliertes PowerShell-Cmdlet und den isolierten ADS-Routertest. Der zweite Rechner muss separat abgenommen werden.
+
 ## Patch 0.1.1
 
 - Reproduziert mit 0.1.0. Das Neuzeichnen nach einem ADS-Update hat die Elemente zwischen Drücken und Loslassen ersetzt. Die Runtime wartet jetzt mit dem Neuzeichnen, bis der Browser die Eingabe abgeschlossen hat.

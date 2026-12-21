@@ -9,7 +9,7 @@ root=Path(__file__).resolve().parent
 data=root/'data'
 data.mkdir(exist_ok=True)
 lock=threading.Lock()
-STUDIO_PROTOCOL=3
+STUDIO_PROTOCOL=4
 STUDIO_VERSION=(root/'VERSION').read_text(encoding='ascii').strip()
 projects.bootstrap(data)
 class Studio(BaseHTTPRequestHandler):
@@ -49,7 +49,8 @@ class Studio(BaseHTTPRequestHandler):
         if self.__class__ is Studio and name=='/projects':
             return self.json(200,projects.list_projects(data))
         if self.__class__ is Studio and name=='/routes':
-            return self.json(200,routes.installed())
+            try:return self.json(200,routes.installed())
+            except (ValueError,OSError) as error:return self.json(400,{'error':str(error)})
         try:folder=self.scope() if self.__class__ is Studio else data
         except (ValueError,FileNotFoundError):return self.json(404,{'error':'Projekt fehlt'})
         if self.__class__ is Studio and name=='/runtime/network':
@@ -104,7 +105,9 @@ class Studio(BaseHTTPRequestHandler):
                 routes.open_manager()
                 return self.json(200,{})
             if name=='/routes':
-                with lock:return self.json(201,routes.add(obj['name'],obj['net'],obj['host']))
+                with lock:
+                    route=routes.add(obj['name'],obj['net'],obj['host'])
+                    return self.json(200 if route.get('manual') or route.get('existing') else 201,route)
             if name.startswith('/ads/'):
                 try:
                     result=ads.gateway.call(name[5:],obj,self.scope())

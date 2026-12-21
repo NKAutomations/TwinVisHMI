@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2
+
+- TwinVis findet TwinCAT unter dem klassischen Installationspfad, unter `Program Files (x86)\Beckhoff` und über die in Windows hinterlegten TwinCAT-Pfade. Das gilt für Routenmanager, Routenliste und x64-ADS-Bibliothek.
+- Routenanlage berücksichtigt verschiedene Versionen des Beckhoff-Cmdlets. Falls die installierte Version Zugangsdaten oder den manuellen Dialog benötigt, öffnet TwinVis den Routenmanager.
+
 ## 0.1.1
 
 - Runtime-Klicks und Fingertipps bleiben auch dann erhalten, wenn in derselben Zeit neue ADS-Werte ankommen.

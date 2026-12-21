@@ -2891,9 +2891,15 @@ $('addRoute').onclick=async()=>{
  $('addRoute').disabled=true
  try{
   const route=await request('/routes',{name:$('routeName').value,host:$('routeHost').value,net:$('routeNet').value},false)
-  info.textContent='Route angelegt. Bei Bedarf die Rückroute im Ziel konfigurieren.'
   if(!live)$('net').value=route.net
-  await loadRoutes()
+  if(route.manual){
+   info.textContent='TwinCAT-Routenmanager geöffnet. Route dort anlegen und danach „Routen aktualisieren“ wählen.'
+  }else{
+   info.textContent=route.existing?'Diese Route ist bereits eingerichtet.':route.pending?
+    'TwinCAT hat den Befehl ausgeführt. Falls die Route noch fehlt, „Routen aktualisieren“ wählen.':
+    'Lokale Route angelegt. Bei Bedarf die Rückroute im Ziel konfigurieren.'
+   await loadRoutes()
+  }
  }catch(error){info.textContent=error.message}
  finally{$('addRoute').disabled=false}
 }

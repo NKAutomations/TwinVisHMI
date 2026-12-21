@@ -16,7 +16,7 @@ VERSION README.md CHANGELOG.md ADS-Freigaben.md
 Build-Launcher.ps1 Setup.ps1 Start.cmd Start-Schreibmodus.cmd Tablet.cmd Webvisu.cmd TwinVisLauncher.cs
 actuator_example.py ads.py ads_types.py bindings.py demo.py dut.py import_tc.py inspect_tc.py inventory.py
 lan.py lan_accounts.py launch.py merge.py notifications.py operation.py projects.py read_scope.py routes.py
-runtime.py server.py viewer.py
+runtime.py server.py twincat_paths.py viewer.py
 web/index.html web/studio.js web/style.css web/widgets.js
 '''.split()
 files={root/name for name in included}|{launcher}

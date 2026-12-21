@@ -3,8 +3,8 @@ import ctypes as c
 from notifications import Header,ChangeFeed
 import json, struct, re, threading, math, time, secrets
 from pathlib import Path
+from twincat_paths import Installation
 
-DLL=Path('C:/TwinCAT/AdsApi/TcAdsDll/x64/TcAdsDll.dll')
 DATA=Path(__file__).resolve().parent/'data'
 PATH=re.compile(r'\.?[A-Za-z_]\w*(?:\[-?\d+(?:,-?\d+)*\])*(?:\.[A-Za-z_]\w*(?:\[-?\d+(?:,-?\d+)*\])*)*',re.ASCII)
 FORMATS={'BOOL':'?','BYTE':'B','USINT':'B','SINT':'b','INT':'h','UINT':'H','WORD':'H',
@@ -27,7 +27,13 @@ class Native:
     def __init__(self,net,port):
         self.notification_callbacks=[]
         self.addr=c.create_string_buffer(address(net,port),8)
-        self.dll=c.WinDLL(str(DLL))
+        path=next((path for path in Installation().ads_dlls() if path.is_file()),None)
+        if path is None:
+            raise AdsError('TwinCAT ADS-DLL (x64) nicht gefunden. Prüfe, ob die lokale TwinCAT-ADS-Komponente installiert ist.')
+        try:
+            self.dll=c.WinDLL(str(path))
+        except OSError as error:
+            raise AdsError(f'TwinCAT ADS-DLL konnte nicht geladen werden: {path.name}. Prüfe die x64-ADS-Installation.') from error
         self.port=self.dll.AdsPortOpenEx()
         if self.port<=0:raise AdsError('Lokaler ADS-Router nicht erreichbar')
         try: check(self.dll.AdsSyncSetTimeoutEx(self.port,1800))

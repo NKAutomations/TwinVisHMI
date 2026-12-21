@@ -95,6 +95,8 @@ Die **Logtabelle** unter **Daten** erwartet standardmäßig ein Array mit `sText
 
 Unter **ADS** die installierte Route und den SPS-Port auswählen oder eine Route hinzufügen. **Routen aktualisieren** liest die lokal installierten Routen erneut. Für Änderungen an SPS-Werten **Schreiben für dieses Projekt aktivieren** wählen und mit **Lesen & Schreiben verbinden**. Die Vorschau übernimmt die Verbindung. Einzelheiten zur Freigabe und Rückleseprüfung stehen in [ADS-Freigaben.md](ADS-Freigaben.md).
 
+**TwinCAT öffnen** sucht den Routenmanager in den registrierten TwinCAT-Verzeichnissen und in den Standardpfaden für 4024 und 4026. **Route anlegen** verwendet das installierte Beckhoff-PowerShell-Modul. Wenn dessen Version die lokale Anlage ohne Zugangsdaten nicht unterstützt, öffnet TwinVis den Beckhoff-Dialog. Dort die Route anlegen und anschließend in TwinVis **Routen aktualisieren** wählen. Falls das Ziel eine Rückroute oder Secure ADS verlangt, richte dies im Beckhoff-Dialog ein. [Beckhoff · Add-AdsRoute](https://infosys.beckhoff.com/content/1033/tc3_ads_ps_tcxaemgmt/11223580171.html)
+
 ## Lokale Installation und Daten
 
 **Setup.ps1** richtet die Python-Laufzeit ein. Ohne PLC-Import beginnt TwinVis mit einer leeren Startseite. Für einen Import **Setup.ps1 -SourcePath <PLC-Projektordner>** verwenden. Der Import liest die Quelldateien und hält seine Ergebnisse unter **data/**. Alternativ kann ein Importpfad in **data/import-source.txt** gespeichert werden.

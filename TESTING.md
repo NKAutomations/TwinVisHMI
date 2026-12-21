@@ -29,6 +29,7 @@ foreach ($test in 'test_projects.py','test_actuator.py','test_notifications.py',
 | Live-Daten, Speichern | test_notifications.py für künstliche Ereignisse, test_merge.py für konkurrierende Änderungen. Langzeitbetrieb separat prüfen. |
 | Viewer | test_viewer.py prüft bisheriges HTTPS auf Loopback, Zugriff und gefilterte Daten. Benötigt lokale Basis und Zertifikat oder OpenSSL. Mit TWINVIS_BROWSER_TEST=1 zusätzlich test_tablet.cjs. |
 | Netzwerk im Editor | test_network.py prüft im Browser Veröffentlichung, HTTP, HTTPS, Start und Stopp, zwei Clients, Lesepfade, Schreibfreigabe und Kontoänderungen mit Testdaten. test_actuator.py deckt zusätzlich echte Gateway-Logik mit simuliertem ADS ab, einschließlich Rücklesen und Taster-Timeout. |
+| TwinCAT-Installation und Routen | test_routes.py prüft ältere und neuere Installationspfade, x64-DLL, Routenliste, beide PowerShell-Parametervarianten und die Übergabe an den Routenmanager. Keine Route am echten Router ändern. |
 
 Für den gesonderten Routertest werden der lokale TwinCAT-Router, die ADS-.NET-Bibliothek, der C#-Compiler und lokale Daten benötigt. test_router.py startet TestTarget.cs auf einem dynamischen Port. Ausschließlich dieses Speicherziel verwenden. Mit der Umgebungsvariable laufen auch test_designer.cjs und test_write_project.cjs.
 
