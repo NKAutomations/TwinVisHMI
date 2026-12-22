@@ -156,7 +156,7 @@ def create(ip,port,password,feed=None,project=None,*,transport='https',network=N
         from read_scope import PublishedReads
         settings=(release or {}).get('settings',{})
         feed['allow']=PublishedReads(pages,db.get('constants',{}),roots=db.get('roots',[]),types=db.get('types'),
-                                     local_variables=settings.get('localVariables',[]))
+                                     local_variables=settings.get('localVariables',[]),aliases=db.get('aliases'))
     if feed and feed.get('operate'):
         if not release or not feed.get('derive'):
             raise ValueError('Bedienung setzt eine veröffentlichte HMI voraus')

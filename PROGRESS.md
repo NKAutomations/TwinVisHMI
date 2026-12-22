@@ -2,6 +2,20 @@
 
 ## Aktueller Einstieg
 
+### v1.0.0-rc.2 · Lesefreigabe für Tabellen über GVL-Aliase
+
+- Die Runtime berücksichtigt die Arraygrenzen des globalen ADS-Symbols bei qualifizierten Aliasen. Keine zusätzlichen Schreibrechte. Direkte Symbole haben Vorrang.
+- Vorher fehlten die Lesepfade einer Logtabelle. Nach der Korrektur blieben bei der Prüfung der dynamischen Arraypfade keine weiteren derartigen Ausfälle. Fünf Aktorbereiche im eigenständigen Viewer mit simulierter SPS getestet, jeweils erstes und letztes Gerät sowie Scrollen bis zur letzten Logzeile.
+- Tests für tiefe und gemeinsame Frames, Editorbindungen, Projekttransfer, LAN-Start, Netzwerk, Tabellenfarben sowie Paketstart bestanden. Reale Anlage nicht betätigt. Laufende Runtime zum Aktualisieren neu starten.
+
+
+### Lokales Referenzprojekt im RC-Editor
+
+- Ein Arbeitsprojekt für die weitere Pflege. Bestehende Stände unverändert. Vier kompakte, reguläre Detail-Frames, positive Sichtbarkeitsvariable, DUT-Ordner und elf verknüpfte Projekttextlisten. Keine produktseitigen Sonderfälle ergänzt.
+- Aus leerem Projekt lokal generiert und über die Studio-Oberfläche importiert. Entwurf nach Import identisch. DUT- und Textlistensuche im Editor geprüft. Alle 118 Seiten aufgerufen, 58 Detailkacheln geöffnet, Taster auf beiden Geschossen aus- und eingeblendet. Simulation mit 28 Hauptansichten in zwei Größen, alle 2643 beobachteten Lesepfade freigegeben.
+- Offen bleiben der vollständige manuelle Aufbau über die Oberfläche und die Abnahme an der Anlage. Keine echte SPS bedient.
+
+
 ### v1.0.0-rc.1 · Neuaufbau und Abnahme
 
 - Gerätebilder, getrennte Befehle und Rückmeldungen, Ausdrucksauswertung und Leserechte verschachtelter Tabellen erweitert. Altprojekte behalten ihre bisherigen Darstellungsadapter.

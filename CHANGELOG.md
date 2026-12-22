@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-rc.2
+
+- Die eigenständige Runtime liest auch verschachtelte Logtabellen über GVL-Aliase mit lokalem Geräteindex. Zuvor konnten Meldungstext und Farben leer bleiben.
+- Die Grenzen für Gerät und Tabellenzeile bleiben wirksam. Direkt vorhandene ADS-Symbole behalten Vorrang. Schreibfreigaben bleiben unverändert.
+- Nach dem Update die Runtime neu starten. Bestehende Projekte mit hinterlegten Aliasen müssen nicht erneut veröffentlicht werden.
+
 ## 1.0.0-rc.1
 
 - Gerätekacheln mit eigenem Bild, Detail-Frame, dynamischem Titel und Ersatztext konfigurieren.

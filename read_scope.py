@@ -14,8 +14,17 @@ LITERALS={'false','true','not','and','or'}
 
 
 class PublishedReads:
-    def __init__(self,pages,constants,*,roots=(),local_variables=(),types=None):
-        self.roots=roots
+    def __init__(self,pages,constants,*,roots=(),local_variables=(),types=None,aliases=None):
+        # A GVL-qualified binding may refer to a global ADS symbol (.Name).
+        # Mirror its dimensions only for the declared alias, never grant both paths.
+        self.roots=list(roots)
+        names={name.lower(): (kind,dims) for name,kind,dims in self.roots}
+        for alias,target in (aliases or {}).items():
+            if not isinstance(alias,str) or not isinstance(target,str):continue
+            if alias.lower() in names or '.'+alias.lower() in names:continue
+            shape=names.get('.'+target.lower())
+            if shape and re.fullmatch(r'\w+\.\w+',alias):
+                self.roots.append((alias,*shape))
         self.types=types
         self.local_indices={entry["id"].lower() for entry in local_variables if entry.get("type") in ("INT","DINT")}
         self.pages={page['name']:page for page in pages}

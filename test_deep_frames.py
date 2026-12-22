@@ -74,3 +74,19 @@ with TemporaryDirectory() as tmp:
             assert (key in rules)==expected,key
     assert 'demo.devices[2].keys[1].selector' not in scope
     print('PASS nested table bounds across selected devices')
+
+    def aliased_scope(symbols,aliases):
+        return PublishedReads(release['pages'],{},roots=symbols,types=types,local_variables=local,aliases=aliases)
+    globals_only=[['.Devices','Device',[[1,3]]]]
+    aliases={'Demo.Devices':'Devices'}
+    scope=aliased_scope(globals_only,aliases)
+    for device in range(5):
+        for row in range(3):
+            suffix=f'Devices[{device}].Keys[{row}].Led'
+            assert ('Demo.'+suffix in scope)==(1<=device<=3 and row==1)
+            assert suffix not in scope
+    path='Demo.Devices[2].Keys[1].Led'
+    assert path not in aliased_scope(globals_only,{'Other.Devices':'Devices'})
+    assert path not in aliased_scope(globals_only,{'Demo.Devices':'Missing'})
+    assert path not in aliased_scope(globals_only+[['Demo.Devices','Device',[[1,1]]]],aliases)
+    print('PASS qualified global table aliases respect both bounds and exact symbol precedence')
