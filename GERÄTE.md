@@ -45,3 +45,13 @@ Füge ein leeres **Register** ein und klicke **Zeitprofile anlegen**. Trage für
 Unter **Tabellenspalten → Breite und Status** bestimmt 0 die Breite automatisch. Werte von 1 bis 12 legen relative Anteile fest. Wähle **Störung** für eine rote Anzeige bei TRUE oder **Ein/Aus** für die Betriebsanzeige.
 
 Zum Umbenennen eines Schnittstellenparameters verwende die bestehende Zeile im Formular. TwinVis passt direkte Bindungen und Aufrufe in Frames und Registern zusammen an. Die freie Bearbeitung der ST-Deklaration ordnet gelöschte und neue Namen nicht automatisch einander zu. Prüfe danach die Bindungswege.
+
+## Gerätekachel mit Symbol oder Messwert
+
+Lege eine Seite für die Gerätebedienung an und verbinde sie auf dem Grundriss über einen Frame. Aktiviere den Schnellzugriff der Seite und **Details im Schnellzugriff** am Frame. Wähle anschließend im Bereich **Inhalt** ein Bild oder importiere ein PNG. Die Kachel zeigt das Symbol, die Seitenleiste den Menütitel. Für eine Temperaturkachel wähle stattdessen **Darstellung in Runtime → Temperatur** und verbinde Messwert und Rückmeldungen. Eine Kachel öffnet auf einem schmalen Bildschirm auch das geschlossene Detailmenü.
+
+Über **Eingeschaltet wenn** und **Störung wenn** legst du die Zustände der Kachel fest. Ein fehlender Anzeigewert kann bei formatierten Texten einen Ersatztext erhalten. Für einen Taster, der gleichzeitig einen Messwert oder Gerätenamen zeigt, verbinde **Variable** mit der Anzeige und **Schaltvariable** mit dem BOOL-Befehl. Die zweite Variable gilt bei den Aktionen Tasten und Umschalten. Eine leere Schaltvariable verwendet die Anzeigevariable selbst.
+
+## Verschachtelte Tabellen
+
+Eine Detailseite kann eine Tabelle mit der Bindung `Motor.Meldungen` enthalten, während der aufrufende Frame den Motor über die lokale Zeilenauswahl bestimmt. Lege den ersten Index und die Anzahl der Meldungen in der inneren Tabelle fest. Die Runtime berücksichtigt die Arraygrenzen beider Ebenen. Teste die erste und letzte Zeile pro Gerät und prüfe nach einem Wechsel, ob die Meldungen zum neuen Gerät gehören.

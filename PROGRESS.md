@@ -2,6 +2,15 @@
 
 ## Aktueller Einstieg
 
+### v1.0.0-rc.1 · Neuaufbau und Abnahme
+
+- Gerätebilder, getrennte Befehle und Rückmeldungen, Ausdrucksauswertung und Leserechte verschachtelter Tabellen erweitert. Altprojekte behalten ihre bisherigen Darstellungsadapter.
+- Separates lokales Leerprojekt automatisiert aus den ursprünglichen Quelldaten aufgebaut und wieder importiert. Keine Hausdaten oder Verbindungsprofile im Paket.
+- Browserprüfung über 114 Seiten, zwei erwartungsgemäß ausgeblendete Meldungsansichten und 58 angeklickte Kacheln. Desktop und Tablet mit simulierter SPS, 28 Hauptansichten, 2643 beobachtete Lesepfade ohne fehlende Freigabe. Tastendruck, Loslassen, Umschalten, Parameter und Log stichprobenartig geprüft.
+- Regressionen für Eigenschaften, gemeinsame und verschachtelte Frames, Eingaben, Instrumente, Tabellenfarben, Netzwerk, Projekttransfer, Runtime-Start, Meldungen, Aktoren und Gebäudetechnik bestanden.
+- Vor der stabilen Freigabe fehlen ein vollständiger manueller Nachbau über die Oberfläche, der Funktionsvergleich aller Bedienpfade und die reale Anlagen- und Dauerprüfung. Automatisches Erzeugen aus Quelldaten ersetzt diese Prüfungen nicht.
+
+
 ### v0.2.0 · Windows-Paket
 
 - Gemeinsame Eigenschaften für Temperatur, Position, Navigationsrahmen, Menü, getrennte Registerzustände, Zeitprofile, Statuszellen und Kartenraster. Die importierte Visu nutzt entsprechende Vorgaben. Kompatibilitätslogik für die historische Raum- und Geräteauswahl bleibt erhalten.

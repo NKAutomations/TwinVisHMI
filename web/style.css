@@ -387,3 +387,9 @@ dialog.valueEditor {width:min(420px,94vw);padding:24px;border:0;border-radius:16
 .Frame.panelLink:focus-visible {outline:3px solid #1565c0}
 .panelDetail {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
 .panelSurface {position:relative}
+
+.Frame.panelLink>img{width:100%;height:100%;object-fit:contain;pointer-events:none}
+.Frame.panelLink:has(>img){padding:3px}
+.Frame.panelLink.temperatureBadge{padding:2px;gap:2px;white-space:nowrap}
+.overview .floorActions strong{overflow-wrap:anywhere;min-width:0}
+.overview .floorActions button{flex:none}

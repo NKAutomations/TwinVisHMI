@@ -18,7 +18,7 @@ SYMBOL=re.compile(r'[a-z_]\w*(?:\[(?:-?\d+(?:,-?\d+)*)?\])*(?:\.[a-z_]\w*(?:\[(?
 def pattern(path):
     return POSITION.sub('[]',path).lower().lstrip('.')
 
-def expand_local_indices(path, roots, variables, types=None):
+def expand_local_indices(path, roots, variables, types=None, constants=None):
     """Enumerate local array choices only within declared dimensions."""
     if '$' not in path:return (path,)
     types=types or {}
@@ -50,6 +50,7 @@ def expand_local_indices(path, roots, variables, types=None):
                 (lo,count),*dims=dims
                 if type(lo)!=int or type(count)!=int or count<1:return ()
                 token=token.strip()
+                if constants and token in constants and type(constants[token]) is int:token=str(constants[token])
                 local=token.startswith('$') and token[1:] in variables
                 if not local and not re.fullmatch(r'-?\d+',token):return ()
                 expanded=[]
@@ -92,7 +93,7 @@ def project_rules(folder, published=False, *, snapshot=None):
             if any('!' in part or part.startswith('$') for part in parts):return '[!]'
             return '['+','.join(parts)+']' if all(re.fullmatch(r'-?\d+',v) for v in parts) else '[]'
         resolved=resolve(expression,scope).lower().lstrip('.')
-        for concrete in expand_local_indices(resolved,catalog.get('roots',[]),local_indices,catalog.get('types')):
+        for concrete in expand_local_indices(resolved,catalog.get('roots',[]),local_indices,catalog.get('types'),constants):
             path=POSITION.sub(bracket,concrete)
             if SYMBOL.fullmatch(path):candidates[path].append(rule)
 
@@ -153,7 +154,7 @@ def project_rules(folder, published=False, *, snapshot=None):
                 for field in BLIND_COMMANDS:
                     add(item.get(field),scope,inputs,dict(type='BOOL',mode='pulse',durationMs=100,managedRelease=True))
             event=item.get('event','Automatisch')
-            binding=item.get('bind')
+            binding=(item.get('command') if event in ('Tasten','Umschalten') else None) or item.get('bind')
             rule=None
             actions=dict(item.get('actions',[])) if snapshot is not None else {}
             signature=actions.get('SignatureName')

@@ -61,3 +61,16 @@ with TemporaryDirectory() as tmp:
     selector['modeField']='Outside.Bad'
     assert not project_rules(copy,snapshot=release)
     print('PASS scoped selector through nested frame arguments')
+
+    release['pages'][-2]['items']=[dict(id='keys',kind='Table',bind='RowDevice.Keys',
+        columns='Led',start=1,count=2,columnPresentation={'Led':{'control':'Umschalter'}})]
+    scope=PublishedReads(release['pages'],{},roots=roots,types=types,local_variables=local)
+    rules=project_rules(copy,snapshot=release)
+    for device in range(0,5):
+        for row in (-1,0,1,2):
+            key=f'demo.devices[{device}].keys[{row}].led'
+            expected=1<=device<=3 and row==1
+            assert (key in scope)==expected,key
+            assert (key in rules)==expected,key
+    assert 'demo.devices[2].keys[1].selector' not in scope
+    print('PASS nested table bounds across selected devices')

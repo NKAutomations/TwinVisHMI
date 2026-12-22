@@ -320,7 +320,7 @@ function finishPage(){
  desk.classList.remove('loadingValues')
 }
 function openPage(p,trail=[],scopes=frameScopes.slice(0,trail.length)){
- if(preview&&p!==page)activeDetail=null
+ if(preview&&p!==page){activeDetail=null;floorFilter='';floorChosen=''}
  frameScopes=scopes
  frameTrail=trail
  const legacyTarget=legacyPresentation(p)&&{
@@ -1032,6 +1032,7 @@ const dependencies=new Set()
 const tableDependencies=new Map()
 function valueAt(key, observed=dependencies){
  if(!key)return undefined
+ if(Object.prototype.hasOwnProperty.call(db.constants||{},key.toLowerCase()))return db.constants[key.toLowerCase()]
  if(key.startsWith('$'))return localDefinition(key)?values.get(key)??localDefinition(key).initial:undefined
  if(values.has(key)&&(!live||localPaths.has(key)))return values.get(key)
  if(live&&symbolPattern.test(key)){
@@ -1225,23 +1226,41 @@ setInterval(()=>{
 },600)
 function condition(expr,args){
  if(!expr)return false
- const s=expr.trim().replace(/^\(([^()]*)\)$/,'$1')
- let level=0
- for(const op of [' or ',' and ']){
- for(let n=0;n<s.length;n++){
- if(s[n]==='(')level++
- else if(s[n]===')')level--
- if(level===0&&s.slice(n,n+op.length).toLowerCase()===op){
- const a=condition(s.slice(0,n),args),b=condition(s.slice(n+op.length),args)
- return op===' or '?a||b:a&&b
+ let s=expr.trim()
+ // Remove only parentheses that wrap the entire expression.
+ while(s.startsWith('(')&&s.endsWith(')')){
+  let depth=0,quote=false,whole=true
+  for(let n=0;n<s.length-1;n++){
+   if(s[n]==="'")quote=!quote
+   if(quote)continue
+   if(s[n]==='(')depth++
+   if(s[n]===')'&&--depth===0){whole=false;break}
+  }
+  if(!whole)break
+  s=s.slice(1,-1).trim()
  }
- }
+ for(const op of ['or','and']){
+  let depth=0,quote=false
+  for(let n=0;n<s.length;n++){
+   if(s[n]==="'")quote=!quote
+   if(quote)continue
+   if(s[n]==='(')depth++
+   if(s[n]===')')depth--
+   if(!depth&&/\s/.test(s[n-1])&&/\s/.test(s[n+op.length])&&s.slice(n,n+op.length).toLowerCase()===op){
+    const left=condition(s.slice(0,n),args),right=condition(s.slice(n+op.length),args)
+    return op==='or'?left||right:left&&right
+   }
+  }
  }
  if(/^not\s+/i.test(s))return !condition(s.slice(4),args)
- const m=s.match(/^([$\w.[\]]+)\s*(<>|=|>=|<=|>|<)\s*(-?\d+|true|false)$/i)
- if(m){
- const a=Number(valueAt(resolve(m[1],args))??1),b=Number(m[3].toLowerCase().replace('true','1').replace('false','0'))
- return {'<>':a!==b,'=':a===b,'>':a>b,'<':a<b,'>=':a>=b,'<=':a<=b}[m[2]]
+ const match=s.match(/^([$\w.[\],]+)\s*(<>|=|>=|<=|>|<)\s*(-?\d+(?:\.\d+)?|true|false|'(?:[^']|'')*')$/i)
+ if(match){
+  const path=resolve(match[1],args)
+  const raw=/^-?\d+(?:\.\d+)?$/.test(path)?Number(path):valueAt(path)
+  const text=match[3].startsWith("'")
+  const a=text?raw:Number(raw??1)
+  const b=text?match[3].slice(1,-1).replaceAll("''","'"):Number(match[3].toLowerCase().replace('true','1').replace('false','0'))
+  return {'<>':a!==b,'=':a===b,'>':a>b,'<':a<b,'>=':a>=b,'<=':a<=b}[match[2]]
  }
  return /^true$/i.test(s)||!!valueAt(resolve(s,args))
 }
@@ -1838,6 +1857,7 @@ function interaction(box,i,key,args,parentPage){
   const val=typeof current==='string'?input:/^(?:true|false)$/i.test(input)?input.toLowerCase()==='true':input.trim()&&Number.isFinite(Number(input))?Number(input):input
   void submitValue(key,val)
  };return}
+ if(['Umschalten','Tasten'].includes(i.event)&&i.command)key=resolve(i.command,args)
  if(i.event==='Umschalten'&&key){
   if(key.startsWith('$')){
    if(localDefinition(key)?.type!=='BOOL'){box.inert=true;return}
@@ -1989,7 +2009,8 @@ function paint(parent,p,sx,sy,args,stack,trail=[p.name]){
  if(caption!=null)i={...i,text:String(caption)}
  const key=resolve(i.bind||(i.kind==="DipSwitch"?i.props?.[743958181]:""),args)
  let value=valueAt(key)
- if(key.endsWith('.sName')&&(!live||p.name==='FrameFunktion'))value??=db.labels?.[key.slice(0,-6)]
+ if(i.fallbackText&&value==null)value=i.fallbackText
+ if(legacyPresentation(p)&&key.endsWith('.sName')&&(!live||p.name==='FrameFunktion'))value??=db.labels?.[key.slice(0,-6)]
  const box=el(parent,'div','', 'item '+i.kind+(selected===original?' selected':''))
  box.model=original;geometry(box,i,sx,sy)
  if(i.controlAlign&&['SignalLamp','StatusField','DigitalDisplay'].includes(i.kind)){
@@ -2034,13 +2055,29 @@ function paint(parent,p,sx,sy,args,stack,trail=[p.name]){
   box.classList.toggle('light-on',condition(i.frameOn,args))
   box.classList.toggle('light-fault',condition(i.frameFault,args))
   box.classList.toggle('chosenActor',activeDetail===i.id)
-  box.textContent=i.shortcutTitle||box.dataset.name||i.text||child.name
+  const title=box.dataset.name||i.shortcutTitle||i.text||child.name
+  box.dataset.name=title
+  box.title=title
+  box.setAttribute('aria-label',title)
+  if(i.frameView==='Temperatur'){
+   const states=Object.fromEntries(thermostatStates.map(([name])=>[name,resolve(i[name],args)]))
+   renderTemperature(box,resolve(i.temperaturePath,args),states)
+  }else if(i.image){
+   const image=el(box,'img')
+   image.src=i.image.startsWith('media/')?url('/'+i.image):'/'+i.image
+   image.alt=''
+  }else box.textContent=title
   if(preview){
    box.setAttribute('role','button');box.tabIndex=0
-   box.onclick=()=>{activeDetail=i.id;draw()}
+   box.onclick=()=>{
+    if(box.inert)return
+    activeDetail=i.id
+    openDrawers.set('floor-sheet/'+page.name,true)
+    draw()
+   }
    box.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();box.click()}}
   }
- }else if(i.image){
+ }else if(i.image&&i.kind!=='Frame'){
  const img=el(box,'img');img.src=i.image.startsWith('media/')?url('/'+i.image):'/'+i.image;img.alt=i.hint||''
  }else if(i.kind==='TabControl'&&tabs.length){
  const switcher=el(box,'div','','switcher')
@@ -2468,7 +2505,7 @@ function geometry(b,i,sx,sy){
  if(i.align){s.setProperty('--caption-align',i.align);s.textAlign=i.align;s.justifyItems=i.align==='left'?'start':i.align==='right'?'end':'center'}
  if(i.rotation)s.transform='rotate('+i.rotation+'deg)'
 }
-let floorFilter='Licht',floorChosen='',activeDetail=null
+let floorFilter='',floorChosen='',activeDetail=null
 function roomTitle(id){
  return id.replace(/^c(?:LEDRelais|LEDDimm|Jalousie_|Heizkreis|LED)/,'').replace(/([a-z])([A-Z0-9])/g,'$1 $2').replace(/Kueche/g,'Küche').replace(/^WC(\w)/,'WC $1').replace(/(EG|OG)$/,'').trim()
 }
@@ -2529,7 +2566,7 @@ function floorOverview(){
  const imported=legacyPresentation(page)&&/^Vis_(EG|OG)Grundriss$/.test(page.name)
  if(!(page.shortcuts??imported))return
  const floor=page.shortcutTitle||(imported?(page.name.includes('EG')?'Erdgeschoss':'Obergeschoss'):page.name)
- const shownTasters=canvas.querySelector(':scope > [data-target="Frame_Taster_Status"]')
+ const shownTasters=imported&&canvas.querySelector(':scope > [data-target="Frame_Taster_Status"]')
  const toggle=imported&&canvas.querySelector(':scope > .DipSwitch')
  const details=imported&&canvas.querySelector(':scope > [data-target$="_Bedien"]')
  const buttons=[...canvas.querySelectorAll(':scope > .item')].filter(b=>b.classList.contains('panelLink')||b.model?.shortcutCategory?.trim()||imported&&b.dataset.target?.startsWith('BTN_'))
@@ -2567,7 +2604,7 @@ function floorOverview(){
   const item=selectedTile.model
   const child=pages.find(candidate=>candidate.name===item.targets[0])
   const header=el(panel,'div','','floorActions')
-  el(header,'strong',selectedTile.textContent)
+  el(header,'strong',selectedTile.dataset.name||selectedTile.textContent)
   btn(header,'Übersicht',()=>{activeDetail=null;draw()})
   const area=el(panel,'section','','panelDetail')
   const surface=el(area,'div','','panelSurface')
@@ -2622,7 +2659,7 @@ function floorOverview(){
  el(h,'strong',floor)
  const filters=el(panel,'div','','filters')
  if(!groups.has(floorFilter))floorFilter=groups.keys().next().value
- for(const kind of new Set(['Licht','Dimmer','Jalousien','Heizung',...groups.keys()])){
+ for(const kind of groups.keys()){
  if(!groups.has(kind))continue
  btn(filters,kind,()=>{floorFilter=kind;draw()},kind===floorFilter?'active':'')
  }
@@ -2795,7 +2832,7 @@ function draw(){
  const width=flow?flowWidth:page.w*scale
  const height=flow?flowLayout(page,width).height:page.h*scale
  canvas.classList.toggle('flowLayout',flow)
- canvas.replaceChildren();Object.assign(canvas.style,{width:width+'px',height:height+'px',left:(flow?(w-width)/2:origin(w,page.w))+'px',top:(flow?pad:preview&&h>w&&page.name.includes('Grundriss')&&manual===null?pad:origin(h,page.h))+'px',background:page.fill||''})
+ canvas.replaceChildren();Object.assign(canvas.style,{width:width+'px',height:height+'px',left:(flow?(w-width)/2:origin(w,page.w))+'px',top:(flow?pad:preview&&h>w&&page.shortcuts&&manual===null?pad:origin(h,page.h))+'px',background:page.fill||''})
  $('zoom').textContent=Math.round(scale*100)+' %'
  paint(canvas,page,flow?width/page.w:scale,scale,page.previewArgs||{},[page]);floorOverview();addRuntimeNavigation();emptyPageGuide()
  desk.querySelector('.cropWarning')?.remove()
@@ -3049,7 +3086,7 @@ function inspect(){
   const align=field(labels,'Ausrichtung','align','center',['left','center','right'])
   for(const option of align.options){const key=option.value;option.value=key;option.textContent={left:'Links',center:'Mitte',right:'Rechts'}[key]}
  }
- if(i.kind==='Image'){
+ if(i.kind==='Image'||i.kind==='Frame'&&i.panelDetail){
   const images=project==='homeautomation'?Array.from({length:18},(_,n)=>'asset'+n+'.png'):[]
   const available=[...new Set(['',...images,...pages.flatMap(p=>p.items.map(item=>item.image).filter(Boolean))])]
   field(text,'Bild','image','',available)
@@ -3075,6 +3112,7 @@ function inspect(){
  const data=group(features.frame?'Unterseite und Schnittstelle':i.kind==='Table'?'Tabellendaten':'Datenbindung')
  p.insertBefore(data.parentElement,a.parentElement)
  const binding=features.variable?field(data,'Variable','bind','','bind'):null
+ if(features.formatted)field(data,'Ersatztext','fallbackText').placeholder='Wenn der Wert fehlt'
  field(data,'Name aus Variable','namePath','','bind')
 
  const numeric=['Potentiometer360','Slider','SpinControl','ComboBoxInteger','Meter360','Gauge','BarGauge','Level','Trend','Thermostat','Blind','DigitalDisplay']
@@ -3146,7 +3184,11 @@ function inspect(){
   }
   field(feedbackGroup,['SignalLamp','StatusField','DigitalDisplay'].includes(i.kind)?'Anzeige ausrichten':'Schalter ausrichten','controlAlign','Mitte',['Links','Mitte','Rechts'])
  }
- if(i.command)field(data,'Schaltvariable','command','','bind')
+ if(i.command||['Umschalten','Tasten'].includes(i.event)){
+  const command=field(data,'Schaltvariable','command','','bind')
+  command.placeholder='Optional · eigene BOOL-Variable'
+  command.title='Wenn leer, wird die Anzeigevariable verwendet.'
+ }
  if(i.kind==='Table'){
  field(data,'Erster Index','start',1);field(data,'Zeilen','count',8);field(data,'Zeilenindex','index','','bind')
  field(data,'Indexziel','indexMode','Lokal',['Lokal','ADS'])

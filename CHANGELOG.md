@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-rc.1
+
+- Gerätekacheln mit eigenem Bild, Detail-Frame, dynamischem Titel und Ersatztext konfigurieren.
+- Tasten und Umschalter können Befehl und Rückmeldung getrennt binden.
+- Verschachtelte Tabellen berücksichtigen Geräteauswahl und Zeilengrenzen bei der Lesefreigabe.
+- Gruppierte Bedingungen mit UND, ODER und Negation sowie lokale Konstantenauflösung verbessert.
+- Bestehende Projektformate bleiben lesbar. Die Anlagenabnahme steht noch aus.
+
 ## 0.2.0
 
 - Gerätebausteine für Schalter, Taster und Schaltzeiten sowie Registervorlagen für Werktag, Wochenende und Sondertag.

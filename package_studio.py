@@ -4,7 +4,7 @@ import re
 import zipfile,tempfile,subprocess
 root=Path(__file__).resolve().parent
 version=(root/'VERSION').read_text(encoding='ascii').strip()
-if not re.fullmatch(r'(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}',version):
+if not re.fullmatch(r'(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}(?:-rc\.[1-9][0-9]*)?',version):
     raise SystemExit('Ungültige VERSION')
 parser=argparse.ArgumentParser(description='Paket für eine leere TwinVis-Studio-Installation bauen')
 parser.add_argument('--output',type=Path,default=root/'dist'/f'TwinVis-Studio-v{version}-Windows-x64.zip')

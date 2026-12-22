@@ -6,14 +6,15 @@ if (-not (Test-Path -LiteralPath $compiler)) {
 $launcher = Join-Path $PSScriptRoot 'TwinVis Studio.exe'
 $source = Join-Path $PSScriptRoot 'TwinVisLauncher.cs'
 $version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'VERSION') -Raw).Trim()
-if ($version -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$') { throw 'Ungültige Versionsnummer.' }
+if ($version -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-rc\.[1-9]\d*)?$') { throw 'Ungültige Versionsnummer.' }
+$assemblyVersion = ($version -split '-')[0] + '.0'
 $versionSource = Join-Path ([System.IO.Path]::GetTempPath()) "TwinVis-$([guid]::NewGuid().ToString('N')).cs"
 try {
     @"
 [assembly: System.Reflection.AssemblyTitle("TwinVis Studio")]
 [assembly: System.Reflection.AssemblyProduct("TwinVis Studio")]
-[assembly: System.Reflection.AssemblyVersion("$version.0")]
-[assembly: System.Reflection.AssemblyFileVersion("$version.0")]
+[assembly: System.Reflection.AssemblyVersion("$assemblyVersion")]
+[assembly: System.Reflection.AssemblyFileVersion("$assemblyVersion")]
 [assembly: System.Reflection.AssemblyInformationalVersion("$version")]
 "@ | Set-Content -LiteralPath $versionSource -Encoding ascii
     & $compiler /nologo /target:winexe /platform:x64 /optimize+ /reference:System.Windows.Forms.dll "/out:$launcher" $source $versionSource

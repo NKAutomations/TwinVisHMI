@@ -44,7 +44,14 @@ class PublishedReads:
         if not path or path in LITERALS or path in self.constants:
             return
         if '$' in path:
-            for concrete in expand_local_indices(path,self.roots,self.local_indices,self.types):
+            # Resolve the selected outer device before matching the table's row.
+            # Both levels must stay inside the published range and the type catalogue.
+            if rows is not None and '[index]' in path:
+                if path.count('[index]')!=1:return
+                for index in rows:
+                    self.add(path.replace('[index]',f'[{index}]'))
+                return
+            for concrete in expand_local_indices(path,self.roots,self.local_indices,self.types,self.constants):
                 self.add(concrete,rows)
             return
         if PATH.fullmatch(path):
@@ -119,8 +126,9 @@ class PublishedReads:
                 if name=='InputBoxVariable':
                     add_item_path(self.resolve(value,scope))
             for expression in [*(item.get(field) for field in CONDITIONS),*(props.get(field) for field in PROPERTIES)]:
-                if not expression or expression.startswith('<') or "'" in expression or '"' in expression:
-                    continue
+                if not expression or expression.startswith('<') or '"' in expression:continue
+                expression=re.sub(r"'(?:[^']|'')*'","",expression)
+                if "'" in expression:continue
                 for path in REFERENCE.findall(self.resolve(expression,scope)):
                     add_item_path(path)
             if item['kind']=='Histogram' and root:
