@@ -21,6 +21,28 @@ export const widgets=[
  ['page-menu','Navigation','Seitenmenü','PageMenu','Beschriftete Schaltflächen öffnen andere Seiten der HMI.',{}]
 ].map(([id,category,name,kind,help,config])=>({id,category,name,kind,help,config,version:'1.0.0'}))
 
+// Standard pages use the same ports and elements as user-created frames.
+function deviceTemplate(id,name,help,definitions,items){
+ const ports=definitions.map(([name,type,direction='IN_OUT'])=>({name,type,direction,dims:[]}))
+ const elements=items.map(([kind,text,bind,options],index)=>({
+  kind,text,bind,size:18,x:12,y:12+index*68,w:316,h:56,...options
+ }))
+ widgets.push({id,name,help,category:'Gerätebausteine',kind:'Frame',version:'1.0.0',config:{},
+  component:{width:340,height:12+items.length*68,ports,items:elements}})
+}
+deviceTemplate('device-feedback','Schalter mit Rückmeldung','Befehl, Istwert und Fehler separat verbinden.',
+ [['Command','BOOL'],['Feedback','BOOL','INPUT'],['Fault','BOOL','INPUT']],
+ [['Button','Schalten','Command',{event:'Umschalten',feedback:'Feedback',design:'Wippschalter'}],
+  ['SignalLamp','Betrieb','Feedback'],['StatusField','Störung','Fault',{feedbackOn:'Störung',feedbackOff:'Bereit'}]])
+deviceTemplate('device-time','Schaltzeit','Stunde und Minute als INT, Freigabe als BOOL. Für jedes Zeitprofil wiederverwenden.',
+ [['Hour','INT'],['Minute','INT'],['Enabled','BOOL']],
+ [['Textfield','Stunde','Hour',{event:'Eingabe',min:0,max:23}],
+  ['Textfield','Minute','Minute',{event:'Eingabe',min:0,max:59}],
+  ['Checkbox','Aktiv','Enabled',{event:'Umschalten'}]])
+deviceTemplate('device-press','Taster mit Status','Tastbefehl und unabhängige Rückmeldung verbinden.',
+ [['Command','BOOL'],['Feedback','BOOL','INPUT']],
+ [['PushSwitch','Tasten','Command',{event:'Tasten',design:'Drucktaster'}],['SignalLamp','Rückmeldung','Feedback']])
+
 const numericFields=new Set(['min','max','precision','arc','warnAt','alarmAt','targetSetpoint','durationSeconds','setpointMin','setpointMax','setpointStep'])
 const textFields=new Set(['unit','design','columns','rowTextColor','rowBackground','colorColumn','statusLabels','handlePosition'])
 const hexColor=value=>typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value)

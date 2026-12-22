@@ -2,6 +2,37 @@
 
 ## Aktueller Einstieg
 
+### v0.2.0 · Windows-Paket
+
+- Gemeinsame Eigenschaften für Temperatur, Position, Navigationsrahmen, Menü, getrennte Registerzustände, Zeitprofile, Statuszellen und Kartenraster. Die importierte Visu nutzt entsprechende Vorgaben. Kompatibilitätslogik für die historische Raum- und Geräteauswahl bleibt erhalten.
+- Parameterumbenennung im Formular passt direkte Verweise und Übergaben über Frame- und Registergrenzen an. Der Test aus dem leeren Projekt ändert den Parameter in der mittleren Ebene und bedient drei Geräte über denselben Detail-Frame.
+- Erfolgreich getestet mit test_shared_frame, test_properties, test_instruments, test_runtime_input, test_network, test_write, test_lan_start, test_deep_frames, test_project_transfer, test_editor_bindings, test_notifications und test_table_colors. Beide Windows-Starter gebaut und das entpackte Paket auf Loopback ohne Projekt- und ADS-Daten geprüft.
+- Vor 1.0 offen bleiben A1–A4 der ROADMAP, insbesondere weitere TwinCAT-Versionen, Dauerbetrieb, der fachliche Funktionsvergleich aller Geräte und ein beobachteter Einsteigertest. Der Aufruf aller Seiteneinträge belegt keine vollständige Übereinstimmung der Schaltfunktionen. Keine produktive ADS-Schaltung.
+
+
+### Allgemeine Gerätebedienung
+
+- Modusschalter mit frei benanntem numerischem Feld im selben Struct. test_write und test_deep_frames prüfen Lesen, Rücksetzen bei Moduswechsel, unbekannten Wert, Konflikte und Bereichsgrenzen. Nur simulierte Geräte.
+- Eigene Detailkacheln und Temperaturanzeige mit drei Rückmeldungen über den Inspektor. Leerprojekt-Test in test_properties.cjs ergänzt.
+
+
+### Nachbau ab Leerprojekt
+
+- P00/P01 · Lokales Inventar erzeugt. Isolierter Export und Import mit 77 Schnittstellen in Entwurf und Veröffentlichung geprüft. Keine Anlagenabnahme.
+- P02/P03 · test_deep_frames.py prüft vier Ebenen, verschachtelte lokale Indizes, Leserechte, Schreibregeln und INPUT-Sperre im übertragenen Projekt. test_editor_bindings.py bestanden.
+- P04–P06 · Schalten vor lokalen Aktionen ergänzt. LAN-Eingabedialog mit Grenzprüfung im simulierten Drei-Geräte-Test bestanden. Im leeren Projekt sind vier Ebenen (Startseite, Gruppe, Karte, Detail), die verknüpfte Zeilenauswahl mit Undo, BOOL-Bedingung, Umschalten, bestätigtes Rücklesen und Navigation mit simuliertem ADS getestet. Lokale Schritte werden vor dem Schalten validiert. Beliebige SPS-Befehlsfolgen sind nicht freigegeben.
+- P07–P09 · Drei Gerätevorlagen, gemeinsame Komponenten, Positionspfad sowie mitübertragene Layoutvorgaben für Altprojekte. test_properties prüft 22 Vorlagen, 33 Inspektoren, die Referenz auf Desktop und Tablet und den Aufruf von 115 Einträgen in der importierten Kopie. Bestehende Spezialdarstellungen für ältere Projekte bleiben als Kompatibilitätspfad erhalten.
+- P10 · Separate lokale Projektkopie mit 15 Ordnerpfaden, 27 expliziten Lichtzuständen und Grundrisstiteln erstellt. Import in temporärem Verzeichnis geprüft. Kein produktives Projekt ersetzt. Alle 70 ST-Zuweisungsfolgen mit den konvertierten lokalen Aktionen nach Normalisierung verglichen. Reihenfolge und Ausdrücke stimmen überein. Das ist keine Live-Abnahme.
+- P11/P12 · test_project_transfer, test_deep_frames, test_editor_bindings, test_write, test_network, test_shared_frame, test_instruments, test_runtime_input, test_table_colors und test_properties bestanden im Entwicklungsverlauf. Keine produktive ADS-Verbindung. Für die Vollabnahme fehlen die manuelle Reproduktion aller Hausseiten, die geräteseitige Prüfung und ein beobachteter Einsteigertest. Weitere Arbeit an generischen Bedienkarten, Raum- und Zeitprofilwahl und an der Ablösung der verbleibenden importabhängigen Sonderfälle. Anleitung in GERÄTE.md.
+
+
+### Nach 0.1.9 · Studio und LAN getrennt starten
+
+- #19 · TwinVis Runtime.exe startet eine gespeicherte LAN-Veröffentlichung ohne Designer. Bei mehreren Projekten erfolgt die Auswahl in der Konsole. Webvisu.cmd bleibt der lokale Browserstart. Alte Startvarianten liegen unter tools/legacy. Das Speichern übernimmt das lokale ADS-Profil und geänderte LAN-Einstellungen. Der Export enthält diese Einstellungen nicht.
+- #20 · Datentypen und Textlisten haben getrennte Reiter. Ordnerimport öffnet die betreffenden Baumzweige. DUT-Löschen prüft Verweise. Textlisten werden zeilenweise bearbeitet und aus TcTLO mit numerischen IDs oder JSON eingelesen. Unter Seiten ist der Seiteninhalt direkt erreichbar.
+- test_properties.py prüft Ordnerimport mit Suchfilter, Löschen, TcTLO, Ausrichtung, Speichern und Export mit nachgebildetem Dateidialog. test_shared_frame.py prüft die gespeicherten Schreiboptionen sowie die eingebettete Runtime mit simuliertem ADS. test_network.py bestand separat nach einem Timeout beim parallelen HTTPS-Test. test_lan_start.py prüft den separaten Einstieg auf Loopback. Paketstart und test_projects.py bestanden. Keine echte SPS geschaltet.
+
+
 ### Runtime in Webseiten einbetten
 
 Der LAN-Viewer erlaubt die Einbettung allgemein. Der Editor behält seine bisherige Sperre. test_shared_frame.py prüft einen iframe zwischen zwei lokalen Webservern einschließlich zweier Schaltbefehle auf einem simulierten ADS-Ziel. test_viewer.py prüft die HTTP-Sicherheitsrichtlinie. Keine echte SPS geschaltet.

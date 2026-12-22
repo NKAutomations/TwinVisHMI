@@ -37,7 +37,7 @@ def validate(value):
                 operate=use_ads and value.get('operate') is True)
 
 def saved_target(folder):
-    for name in ('lan-target.json','runtime-target.json','tablet.json'):
+    for name in ('lan-target.json','editor-local.json','runtime-target.json','tablet.json'):
         path=folder/name
         if path.is_file():
             target=json.loads(path.read_bytes())

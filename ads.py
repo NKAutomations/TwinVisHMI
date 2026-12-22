@@ -270,7 +270,7 @@ class Gateway:
                 raise PermissionError('Funktion erfordert Tasten oder Umschalten')
             # Always allow the managed release after a mode change.
             if toggle or value is True:
-                mode_path=path.rsplit('.',1)[0]+'.iMode'
+                mode_path=path.rsplit('.',1)[0]+'.'+rule.get('modeField','iMode')
                 mode=self.read_many([mode_path])['values'].get(mode_path)
                 if type(mode) is not int or mode!=(1 if toggle else 0):
                     raise PermissionError('Funktionsmodus fehlt oder hat sich geändert')

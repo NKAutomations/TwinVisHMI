@@ -22,3 +22,5 @@ try {
     Remove-Item -LiteralPath $versionSource -ErrorAction SilentlyContinue
 }
 Write-Host $launcher
+
+Copy-Item -LiteralPath $launcher -Destination (Join-Path $PSScriptRoot 'TwinVis Runtime.exe') -Force

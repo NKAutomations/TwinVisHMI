@@ -13,13 +13,14 @@ internal static class TwinVisLauncher
         try
         {
             string directory = AppDomain.CurrentDomain.BaseDirectory;
-            bool lan = args.Length > 0 && args[0] == "--lan";
+            bool standalone = Path.GetFileNameWithoutExtension(Application.ExecutablePath) == "TwinVis Runtime";
+            bool lan = standalone || args.Length > 0 && args[0] == "--lan";
             string python = Path.Combine(directory, ".runtime", lan ? "python.exe" : "pythonw.exe");
-            string entry = Path.Combine(directory, lan ? "viewer.py" : "launch.py");
+            string entry = Path.Combine(directory, standalone ? "lan_start.py" : lan ? "viewer.py" : "launch.py");
             if (!File.Exists(python) || !File.Exists(entry))
                 throw new InvalidOperationException("Bitte die EXE im TwinVis-Ordner starten und einmal Setup.ps1 ausführen.");
 
-            var arguments = new[] { "-X", "utf8", entry }.Concat(lan ? args.Skip(1) : new[] { "--desktop" }.Concat(args));
+            var arguments = new[] { "-X", "utf8", entry }.Concat(standalone ? args : lan ? args.Skip(1) : new[] { "--desktop" }.Concat(args));
             using (Process.Start(new ProcessStartInfo
             {
                 FileName = python,

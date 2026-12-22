@@ -24,3 +24,15 @@ with tempfile.TemporaryDirectory() as temp:
         check('editor')
 if (server.data/'Bindungen.csv').exists():
     check('reference')
+
+    package=projects.export_project(server.data,'Portabilität')
+    with tempfile.TemporaryDirectory() as temp:
+        data=Path(temp)
+        projects.bootstrap(data)
+        project=projects.import_project(data,package)
+        folder=projects.directory(data,project['id'])
+        for version in (package['draft'],package['release']):
+            if version:
+                assert all(p.get('legacyPresentation') for p in version['pages'])
+        with patch.object(server,'data',data):
+            check('portable-'+project['id'])

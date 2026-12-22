@@ -12,14 +12,14 @@ package=parser.parse_args().output
 launcher=root/'TwinVis Studio.exe'
 if not launcher.is_file():raise SystemExit('Zuerst Build-Launcher.ps1 ausführen.')
 included='''
-VERSION README.md CHANGELOG.md ADS-Freigaben.md
-Build-Launcher.ps1 Setup.ps1 Start.cmd Start-Schreibmodus.cmd Tablet.cmd Webvisu.cmd TwinVisLauncher.cs
+VERSION README.md GERÄTE.md CHANGELOG.md ADS-Freigaben.md
+Build-Launcher.ps1 Setup.ps1 Webvisu.cmd lan_start.py TwinVisLauncher.cs
 actuator_example.py ads.py ads_types.py bindings.py demo.py dut.py import_tc.py inspect_tc.py inventory.py
 lan.py lan_accounts.py launch.py merge.py notifications.py operation.py projects.py read_scope.py routes.py
 runtime.py server.py twincat_paths.py viewer.py
 web/index.html web/studio.js web/style.css web/widgets.js
 '''.split()
-files={root/name for name in included}|{launcher}
+files={root/name for name in included}|{launcher,root/'TwinVis Runtime.exe'}
 for pattern in ('*.dll','*.pyd','python.exe','pythonw.exe','LICENSE.txt','python.cat','python312.zip','python312._pth'):
     files.update((root/'.runtime').glob(pattern))
 if missing:=[f.relative_to(root).as_posix() for f in sorted(files) if not f.is_file()]:
@@ -30,6 +30,8 @@ with zipfile.ZipFile(package,'w',zipfile.ZIP_DEFLATED) as z:
 with zipfile.ZipFile(package) as z,tempfile.TemporaryDirectory() as folder:
     assert z.testzip() is None
     assert not any(n.startswith('data/') for n in z.namelist())
+    assert {'GERÄTE.md','TwinVis Studio.exe','TwinVis Runtime.exe','lan_start.py'}<=set(z.namelist())
+    assert z.read('VERSION').decode('ascii').strip()==version
     z.extractall(folder)
     subprocess.run([str(Path(folder)/'.runtime/python.exe'),'-X','utf8','-c',"""
 import launch,viewer,server,json,threading,http.client

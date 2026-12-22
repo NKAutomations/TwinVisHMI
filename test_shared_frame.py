@@ -36,7 +36,7 @@ with tempfile.TemporaryDirectory() as temp:
     projects.bootstrap(data)
     fixture = ServiceTarget(NET, 851)
     fixture.commands=[]
-    for name,typ,initial in [('Hour','INT',8),('Minute','INT',30),('Active','BOOL',False),('Reset','BOOL',False),
+    for name,typ,initial in [('Hour','INT',0),('Action','BOOL',False),('Minute','INT',30),('Active','BOOL',False),('Reset','BOOL',False),
                              ('Messages[1].Ack','BOOL',False),('Messages[2].Ack','BOOL',False),
                              ('Messages[1].Name','STRING(31)','Service'),('Messages[2].Name','STRING(31)','Fehler')]:
         path='GVL_Demo.'+name
@@ -67,6 +67,7 @@ with tempfile.TemporaryDirectory() as temp:
             assert [fixture.values[f'{ROOT}[{i}].Enabled'] for i in (1, 2, 3)] == [False, True, False]
             assert [fixture.values[f'{ROOT}[{i}].Setpoint'] for i in (1, 2, 3)] == [20, 20, 35]
             assert [fixture.values['GVL_Demo.'+key] for key in ('Hour','Minute','Active','Reset','Messages[2].Ack')]==[23,59,True,False,False]
+            assert [v for k,v in fixture.commands if k=='GVL_Demo.Action']==[True,False,True],fixture.commands
             for name in ('Messages[2].Ack','Reset'):
                 assert [v for k,v in fixture.commands if k=='GVL_Demo.'+name]==[True,False],fixture.commands
         finally:

@@ -6,3 +6,5 @@ __pycache__/
 TwinVis-Studio-Windows-x64.zip
 TwinVis Studio.exe
 /dist/
+
+TwinVis Runtime.exe

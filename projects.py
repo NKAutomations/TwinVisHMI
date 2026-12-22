@@ -46,6 +46,18 @@ def create(data,name):
     atomic(folder/'meta.json',dict(name=name))
     return dict(id=project,name=name)
 
+def inherit_interfaces(folder,version):
+    if not version or not (folder/'project.json').is_file():return version
+    missing=[p for p in version['pages'] if 'interface' not in p or 'interfaceSource' not in p]
+    if missing:
+        originals={p['name']:p for p in json.loads((folder/'project.json').read_bytes())}
+        for page in missing:
+            original=originals.get(page['name'],{})
+            for key in ('interface','interfaceSource'):
+                if key in original and page.get(key) is None:
+                    page[key]=original[key]
+    return version
+
 def document(folder):
     saved=folder/'changes.json'
     if saved.is_file():return json.loads(saved.read_bytes())
@@ -56,6 +68,7 @@ def publish(folder,revision,start):
     if type(revision)!=int or revision!=current['revision']:raise ValueError('Bitte zuerst den aktuellen Stand speichern')
     if not any(page['name']==start for page in current['pages']):raise ValueError('Startseite fehlt')
     settings=current.get('settings',{})
+    inherit_interfaces(folder,current)
     release=dict(revision=revision,start=start,pages=current['pages'],settings={'theme':settings.get('theme','Modern'),'localVariables':settings.get('localVariables',[]),'textLists':settings.get('textLists',[])})
     atomic(folder/'published.json',release)
     return dict(revision=revision,start=start)
@@ -71,7 +84,20 @@ def export_project(folder,name):
     mapped={}
     for version in (draft,release):
         if not version:continue
+        inherit_interfaces(folder,version)
         for page in version['pages']:
+            if (folder/'Analyse.md').is_file():
+                page['legacyPresentation']=True
+                if page['name']=='AufrufFunktionen':page.setdefault('cardGrid',True)
+                if page['name'] in ('Vis_EGGrundriss','Vis_OGGrundriss'):
+                    page.setdefault('shortcuts',True)
+                    for frame in page['items']:
+                        target=next(iter(frame.get('targets') or []),'')
+                        if not target.startswith(('BTN_Licht_','BTN_Dimm_')):continue
+                        args=frame.get('args') or {}
+                        root=args.get('stLEDRelaisStatus') or args.get('stLEDDimmStatus')
+                        if root and not (frame.get('frameOn') or frame.get('frameFault')):
+                            frame.update(frameOn=root+'.bStatusEin',frameFault=root+'.bStatusError')
             for item in page['items']:
                 image=item.get('image')
                 if not image:continue

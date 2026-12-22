@@ -71,6 +71,9 @@ class Studio(BaseHTTPRequestHandler):
                 return self.respond(403)
             try:return self.json(200,self.network_services().status(folder))
             except (ValueError,OSError) as error:return self.json(400,{'error':str(error)})
+        if self.__class__ is Studio and name=='/local-profile':
+            profile=folder/'editor-local.json'
+            return self.json(200,json.loads(profile.read_bytes()) if profile.exists() else {})
         if self.__class__ is Studio and name=='/operation':
             settings=folder/'operation-target.json'
             target=json.loads(settings.read_bytes()).get('target') if settings.is_file() else None
@@ -190,6 +193,18 @@ class Studio(BaseHTTPRequestHandler):
                 (folder/'media').mkdir(exist_ok=True)
                 (folder/'media'/filename).write_bytes(raw)
                 return self.json(201,{'path':'media/'+filename})
+            if name=='/types/delete':
+                with lock:
+                    catalog=json.loads((folder/'types.json').read_bytes())
+                    key=obj['name']
+                    types=catalog.get('dut',{})
+                    if key not in types:raise ValueError('Datentyp fehlt')
+                    del types[key]
+                    if re.search(r'\b'+re.escape(key)+r'\b',json.dumps([types,obj['pages']]),re.I):
+                        raise ValueError('Der Typ wird von einer Seite oder einem Datentyp verwendet.')
+                    catalog.get('dutFolders',{}).pop(key,None)
+                    projects.atomic(folder/'types.json',catalog)
+                    return self.json(200,dict(dut=types,folders=catalog.get('dutFolders',{})))
             if name in ('/types/dut','/types/check','/interface/parse'):
                 from dut import merge_catalog,parse_interface
                 with lock:
@@ -227,6 +242,19 @@ class Studio(BaseHTTPRequestHandler):
                 if obj.get('revision')!=prev.get('revision',0)+1: return self.respond(409)
                 if not (folder/'draft-base.json').exists() or obj.get('merged') is True:
                     (folder/'draft-base.json').write_bytes((folder/'project.json').read_bytes())
+                local=obj.pop('localProfile',None)
+                if local is not None:
+                    net=local['net']
+                    if net:ads.address(net,local['port'])
+                    profile=dict(net=net,port=local['port'],operate=local.get('operate') is True)
+                    if local.get('network'):
+                        from lan import validate
+                        config=validate(local['network'])
+                        projects.atomic(folder/'network.json',config)
+                    projects.atomic(folder/'editor-local.json',profile)
+                    if local.get('network') and config['ads'] and net:
+                        projects.atomic(folder/'lan-target.json',dict(net=net,port=profile['port']))
+                    body=json.dumps(obj,ensure_ascii=False).encode()
                 tmp=folder/'changes.tmp'
                 tmp.write_bytes(body)
                 if f.exists():

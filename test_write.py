@@ -84,3 +84,22 @@ for mode in (0,2,None,False):
     except PermissionError:pass
     else:raise AssertionError('Toggle outside rotary mode')
 print('PASS function selector, mode change on release, missing mode and index isolation')
+
+# Arbitrary structure and field names, same protected release contract.
+alternative='fixture[5].valve.command'
+mode_path='fixture[5].valve.Selector'
+rule=dict(type='BOOL',mode='function',modeField='Selector',managedRelease=True,maxHoldMs=750)
+assert not combine({alternative:[rule,dict(rule,modeField='Other')]})
+g.operations=combine({alternative:[rule]})
+g.cache[alternative]=(alternative,'BOOL',0x4020,24,1,0,33)
+g.names[alternative]=alternative
+mode=0
+press=g.begin_hold(alternative)
+mode=1
+assert g.end_hold(alternative,press['token'])['verified']
+assert g.write_one(alternative,None,toggle=True)['value'] is True
+mode=None
+try:g.write_one(alternative,None,toggle=True)
+except PermissionError:pass
+else:raise AssertionError('missing mode')
+print('PASS independent selector member, release and fail closed')

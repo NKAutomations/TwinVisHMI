@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.0
+
+- Gerätebausteine für Schalter, Taster und Schaltzeiten sowie Registervorlagen für Werktag, Wochenende und Sondertag.
+- Detailkacheln im Schnellzugriff, Temperatur- und Positionsanzeigen sowie einklappbare Navigation für eigene Projekte.
+- Frei benannte Modusschalter mit serverseitiger Prüfung der Betriebsart. Bedingte lokale Schritte nach bestätigtem Umschalten.
+- Lokale Auswahl pro Fenster und verknüpfte Detail-Frames. Verschachtelte Arrayindizes werden innerhalb der bekannten Grenzen aufgelöst.
+- Umbenennen von Schnittstellenparametern im Formular aktualisiert Verknüpfungen. Der Projekttransfer übernimmt geerbte Schnittstellen.
+- Touch-Eingabe mit Grenzprüfung, Statusdarstellung und relative Spaltenbreiten. Kartenraster mit Platz für Kopf- und Fußzeile.
+
+- Separater LAN-Starter und lokale ADS- und LAN-Einstellungen je Projekt.
+- Seiteninhalt unter Seiten, überarbeiteter Schnittstellendialog, getrennte Datentypen und Textlisten mit Import und Löschfunktion.
+- Projektdatei per Speicherdialog in unterstützten Browsern.
+
+
 ## 0.1.9
 
 - Die LAN-Runtime kann in Webseiten wie Lovelace eingebettet werden.

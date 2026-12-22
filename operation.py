@@ -18,20 +18,51 @@ SYMBOL=re.compile(r'[a-z_]\w*(?:\[(?:-?\d+(?:,-?\d+)*)?\])*(?:\.[a-z_]\w*(?:\[(?
 def pattern(path):
     return POSITION.sub('[]',path).lower().lstrip('.')
 
-def expand_local_indices(path, roots, variables):
-    """Expand integer HMI indices only at a catalogued array root."""
-    if '$' not in path:
-        return (path,)
-    for name, _, dims in roots:
-        prefix=name.lower().lstrip('.')+'['
-        if not path.startswith(prefix) or len(dims)!=1:
-            continue
-        match=re.fullmatch(r'\$([a-z0-9_]+)\]((?:\.\w+|\[-?\d+\])*)',path[len(prefix):])
-        if not match or match[1] not in variables:
-            continue
-        lo,count=dims[0]
-        if type(lo) is int and type(count) is int and 1<=count<=2000:
-            return tuple(f"{prefix}{index}]{match[2]}" for index in range(lo,lo+count))
+def expand_local_indices(path, roots, variables, types=None):
+    """Enumerate local array choices only within declared dimensions."""
+    if '$' not in path:return (path,)
+    types=types or {}
+    matches=[root for root in roots if path.startswith((root[0].lower().lstrip('.')+'[',root[0].lower().lstrip('.')+'.'))]
+    for name,kind,dims in sorted(matches,key=lambda root:len(root[0]),reverse=True):
+        prefix=name.lower().lstrip('.')
+        rest=path[len(prefix):]
+        choices=[(prefix,{})]
+        while rest:
+            field=re.match(r'\.([a-z_]\w*)',rest)
+            if field:
+                if dims:return ()
+                members=types.get(kind,[])
+                if not isinstance(members,list):return ()
+                entry=next((v for v in members if v[0].lower()==field[1]),None)
+                if not entry:
+                    # Legacy catalogues may contain only the root.
+                    if not members and re.fullmatch(r'(?:\.\w+|\[-?\d+\])+',rest):
+                        return tuple(key+rest for key,_ in choices)
+                    return ()
+                _,kind,dims=entry[:3]
+                choices=[(key+field[0],env) for key,env in choices]
+                rest=rest[field.end():]
+                continue
+            group=re.match(r'\[([^\]]+)\]',rest)
+            if not group:return ()
+            for j,token in enumerate(group[1].split(',')):
+                if not dims:return ()
+                (lo,count),*dims=dims
+                if type(lo)!=int or type(count)!=int or count<1:return ()
+                token=token.strip()
+                local=token.startswith('$') and token[1:] in variables
+                if not local and not re.fullmatch(r'-?\d+',token):return ()
+                expanded=[]
+                for key,env in choices:
+                    indices=range(lo,lo+count) if local and token not in env else (env[token] if local else int(token),)
+                    for index in indices:
+                        if not lo<=index<lo+count:continue
+                        if len(expanded)>=2000:return ()
+                        expanded.append((key+('[' if j==0 else ',')+str(index),{**env,token:index} if local else env))
+                choices=expanded
+            choices=[(key+']',env) for key,env in choices]
+            rest=rest[group.end():]
+        return tuple(key for key,_ in choices)
     return ()
 
 
@@ -61,7 +92,7 @@ def project_rules(folder, published=False, *, snapshot=None):
             if any('!' in part or part.startswith('$') for part in parts):return '[!]'
             return '['+','.join(parts)+']' if all(re.fullmatch(r'-?\d+',v) for v in parts) else '[]'
         resolved=resolve(expression,scope).lower().lstrip('.')
-        for concrete in expand_local_indices(resolved,catalog.get('roots',[]),local_indices):
+        for concrete in expand_local_indices(resolved,catalog.get('roots',[]),local_indices,catalog.get('types')):
             path=POSITION.sub(bracket,concrete)
             if SYMBOL.fullmatch(path):candidates[path].append(rule)
 
@@ -126,7 +157,19 @@ def project_rules(folder, published=False, *, snapshot=None):
             rule=None
             actions=dict(item.get('actions',[])) if snapshot is not None else {}
             signature=actions.get('SignatureName')
-            if item.get('hmiActions') or (snapshot is not None and (item.get('localActions') or actions.get('Assign33'))):
+            if event=='Modusschalter':
+                member=item.get('modeField','')
+                if (kind=='Button' and not item.get('hmiActions') and
+                        isinstance(member,str) and re.fullmatch(r'[A-Za-z_]\w*',member) and
+                        '.' in resolve(binding,scope)):
+                    add(binding,scope,inputs,dict(type='BOOL',mode='function',modeField=member,
+                                                  maxHoldMs=750,managedRelease=True))
+                continue
+            if item.get('hmiActions'):
+                if item.get('beforeActions')!='Umschalten' or event=='Keine':continue
+                add(binding,scope,inputs,guard_function_control(item,dict(type='BOOL',mode='value')))
+                continue
+            if (snapshot is not None and (item.get('localActions') or actions.get('Assign33'))):
                 continue
             if signature in ('Visu_TapInput','Visu_ToggleInput'):
                 binding=item.get('command') or binding
@@ -181,6 +224,7 @@ def combine(candidates):
             result[path]=dict(type='BOOL',mode='function',maxHoldMs=750,managedRelease=True)
             continue
         if len(types)>1 or len(modes)!=1:continue
+        if modes=={'function'} and len({r.get('modeField','iMode').lower() for r in rules})!=1:continue
         rule=dict(rules[0],type=next(iter(types),'SCALAR'))
         if rule['type']!='BOOL' and any('min' in r for r in rules):
             rule['min']=max(number(r.get('min'),float('-inf')) for r in rules)

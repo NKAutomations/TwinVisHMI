@@ -355,3 +355,35 @@ body:not(.preview) #canvas>.Polygon>.polygonPoint{pointer-events:auto}
 #canvas .item[data-caption]>.formattedValue{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #canvas .item[data-caption]:is(.Histogram,.Image,.Meter360,.Slider,.SpinControl,.ComboBoxInteger){grid-template-columns:minmax(0,1fr)}
 #canvas .item[data-caption]>:is(input,select,canvas){min-width:0;max-width:100%;max-height:100%}
+
+#interfaceDialog{width:min(920px,95vw)}
+#interfaceRows .parameter-row{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto minmax(0,1fr) auto;align-items:end;gap:8px}
+#interfaceRows .parameter-row :is(input,select,button){height:38px;margin-bottom:0;box-sizing:border-box}
+#interfaceRows .parameter-row button,#textEditor button:not(.primary),.resourceTabs button{border:1px solid #becde1;background:#f3f7ff;color:#194d9c;border-radius:6px;padding:0 10px;min-height:36px}
+.resourceTabs{display:flex;gap:5px;margin-bottom:10px}
+.resourceTabs button.active{background:#215bd0;color:white}
+#textEditor{width:min(600px,94vw)}
+#listRows{max-height:46vh;overflow:auto;margin:12px 0}
+#listRows>div{display:grid;grid-template-columns:1fr 3fr auto;align-items:end;gap:8px;margin-bottom:8px}
+#textEditor input{width:100%;min-width:0}
+#textEditor label{min-width:0}
+#typesPanel [hidden]{display:none!important}
+#projectTextLists section{display:grid;grid-template-columns:1fr auto;gap:5px;margin:6px 0}
+@media(max-width:720px){#interfaceRows .parameter-row{grid-template-columns:minmax(0,1fr) auto}#interfaceRows label:first-child{grid-column:1/-1}}
+
+dialog.valueEditor {width:min(420px,94vw);padding:24px;border:0;border-radius:16px;background:white;color:#16304c;font:16px system-ui}
+.valueEditor::backdrop {background:#0b1c3659}
+.valueEditor form,.bindingTrace code {display:grid;gap:12px;overflow-wrap:anywhere;white-space:pre-wrap}
+.valueEditor :is(button,input,select) {min-height:46px;font-size:18px}
+.valueEditor output {color:#b52428}
+.valueEditor .valueButtons {display:flex;justify-content:flex-end;gap:10px}
+.bindingTrace {margin:4px 0 10px;color:#36537d;font-size:13px}
+.bindingTrace summary {cursor:pointer}
+.bindingTrace code {padding:8px;background:#edf4fc}
+
+.Frame.panelLink {display:flex;align-items:center;justify-content:center;overflow:hidden;padding:.45em;background:#edf5fd;border:1px solid #a6bfd7;border-radius:10px;color:#14375c;cursor:pointer}
+.Frame.panelLink.light-on {background:#ffe456;color:#302600}
+.Frame.panelLink.light-fault {border:3px solid #bd3030}
+.Frame.panelLink:focus-visible {outline:3px solid #1565c0}
+.panelDetail {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+.panelSurface {position:relative}

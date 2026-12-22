@@ -11,7 +11,7 @@
 <button id="projects" data-icon="projects" title="Projekte">Projekte</button>
 <button id="pages" data-icon="pages" title="Seiten">Seiten</button>
 <button id="tools" data-icon="tools" title="Werkzeuge">Werkzeuge</button>
-<button id="layers" data-icon="layers" title="Ebenen">Ebenen</button>
+
 <hr>
 <button id="adsPane" data-icon="plug" title="ADS">ADS</button>
 <button id="tree" data-icon="tree" title="Variablen">Variablen</button>
@@ -50,15 +50,17 @@
 <section id="watch"></section>
 </section></section>
 <section id="typesPanel" class="sidebarPanel" hidden>
-<div id="projectTextLists"></div>
+<div class="resourceTabs"><button id="dutTab" class="active">Datentypen</button><button id="listTab">Textlisten</button></div>
+<input type="search" id="dutFilter" placeholder="Suchen …" aria-label="Datentyp suchen">
+<div id="projectTextLists" hidden></div><div id="dutResources">
 <button id="newDut" class="primary">+ Datentyp erstellen</button>
-<input type="search" id="dutFilter" placeholder="Datentyp suchen …" aria-label="Datentyp suchen">
+
 <section id="dutTree"></section>
 <h3>Import</h3>
 <div class="dut-tools"><label>DUT-Dateien importieren<input id="dutFiles" type="file" accept=".TcDUT,.dut,.st" multiple></label>
 <label>DUT-Ordner importieren<input id="dutFolder" type="file" webkitdirectory multiple></label></div>
 <div class="panelGroup"><h3>Offline-Variablen</h3><label>TwinCAT-Variablenkatalog (TMC)<input id="importTypes" type="file" accept=".tmc,.xml"></label></div>
-<p id="typeMessage" role="status"></p></section>
+</div><p id="typeMessage" role="status"></p></section>
 <section id="runtimePanePanel" class="sidebarPanel" hidden>
 <h3>HMI veröffentlichen</h3>
 <p class="fieldHint">Die Runtime öffnet die zuletzt veröffentlichte Version. Die aktive ADS-Verbindung und ihr Bedienmodus werden beim Start übernommen.</p>
@@ -123,6 +125,10 @@
 <aside id="right"><nav id="grip"><strong>Eigenschaften</strong><button id="float" data-icon="float" title="Fenster lösen oder andocken"></button><button id="closeRight" data-icon="close" title="Fenster schließen"></button></nav><div id="propBar"><input id="propSearch" type="search" placeholder="Eigenschaft suchen …"><button id="fold" title="Alle Gruppen auf- oder zuklappen">↕</button></div><section id="inspector"></section></aside>
 </main>
 <dialog id="adsDialog"><form method="dialog"><nav><strong>TwinCAT ADS</strong><button data-icon="close" title="Schließen"></button></nav></form></dialog>
+<dialog id="textEditor"><form method="dialog"><nav><strong>Textliste bearbeiten</strong><button title="Schließen">×</button></nav></form>
+<div class="pair"><label>Name<input id="listName"></label><label>Ordner<input id="listFolder"></label></div>
+<div id="listRows"></div><button id="addText">Eintrag hinzufügen</button><p id="listError" role="alert"></p>
+<div class="actions"><button id="applyTexts" class="primary">Übernehmen</button></div></dialog>
 <dialog id="interfaceDialog"><form method="dialog"><nav><strong id="interfaceTitle">Seitenschnittstelle</strong><button data-icon="close" title="Schließen"></button></nav></form>
 <p>Lege hier fest, welche Variablen der Frame braucht. Beim Einfügen dieser Seite verbindest du die Parameter mit den passenden SPS-Variablen.</p>
 <div id="interfaceRows"></div><datalist id="parameterTypes"></datalist>
@@ -146,6 +152,6 @@
 <div class="dutWorkspace"><section><h3>ST-Deklaration</h3><textarea id="dutSource" aria-label="DUT-Deklaration" spellcheck="false"></textarea></section>
 <section><h3>Strukturfeld hinzufügen</h3><label>Feldname<input id="memberName" placeholder="z. B. bAktiv"></label><label>Datentyp<input id="memberType" list="dutMembers" value="BOOL"></label><datalist id="dutMembers"></datalist>
 <button id="insertMember">Feld einfügen</button><button id="checkDut">Deklaration prüfen</button><section id="dutPreview"></section></section></div>
-<p id="dutMessage" role="status"></p><div class="actions"><button id="saveDut" class="primary">Typ speichern</button></div></dialog>
+<p id="dutMessage" role="status"></p><div class="actions"><button id="deleteDut" class="danger">Typ löschen</button><button id="saveDut" class="primary">Typ speichern</button></div></dialog>
 <dialog id="history"><form method="dialog"><nav><strong>Projektversionen</strong><button data-icon="close"></button></nav></form><section></section></dialog>
 <script type="module" src="/studio.js"></script></body></html>

@@ -5,7 +5,7 @@ from collections import defaultdict
 from ads import PATH
 from operation import BLIND_COMMANDS, POSITION, expand_local_indices, pattern
 
-DIRECT=('bind','captionPath','namePath','fillPath','colorPath','strokePath','lampPath',
+DIRECT=('bind','positionPath','temperaturePath','captionPath','namePath','fillPath','colorPath','strokePath','lampPath',
         'feedback','targetValue','fault','boost','moving','command','setpoint','movingUp','movingDown',*BLIND_COMMANDS)
 CONDITIONS=('activeWhen','hidden','disabledWhen','frameOn','frameFault','shortcutFeedback')
 PROPERTIES=('1999528970','401380312','654395497')
@@ -14,8 +14,9 @@ LITERALS={'false','true','not','and','or'}
 
 
 class PublishedReads:
-    def __init__(self,pages,constants,*,roots=(),local_variables=()):
+    def __init__(self,pages,constants,*,roots=(),local_variables=(),types=None):
         self.roots=roots
+        self.types=types
         self.local_indices={entry["id"].lower() for entry in local_variables if entry.get("type") in ("INT","DINT")}
         self.pages={page['name']:page for page in pages}
         self.constants={key.lower():value for key,value in constants.items()}
@@ -43,7 +44,7 @@ class PublishedReads:
         if not path or path in LITERALS or path in self.constants:
             return
         if '$' in path:
-            for concrete in expand_local_indices(path,self.roots,self.local_indices):
+            for concrete in expand_local_indices(path,self.roots,self.local_indices,self.types):
                 self.add(concrete,rows)
             return
         if PATH.fullmatch(path):
@@ -95,6 +96,10 @@ class PublishedReads:
         for item in page['items']:
             bind=item.get('bind','')
             root=self.resolve(bind,scope)
+            if item.get('event')=='Modusschalter' and '.' in root:
+                member=item.get('modeField','')
+                if isinstance(member,str) and re.fullmatch(r'[A-Za-z_]\w*',member):
+                    self.add(root.rsplit('.',1)[0]+'.'+member)
             props=item.get('props') or {}
             owner=tables.get(item.get('tableOwner'))
             cell_rows=table_rows(owner) if owner else None
@@ -107,6 +112,7 @@ class PublishedReads:
                 for link in item.get('links',[]):
                     add_item_path(self.resolve(link.get('feedback'),scope))
             for action in item.get('hmiActions',[]):
+                if action.get('when'):add_item_path(self.resolve(action['when'],scope))
                 if action.get('kind')=='Wert setzen' and action.get('sourceMode')=='Variable':
                     add_item_path(self.resolve(action.get('source'),scope))
             for name,value in item.get('actions',[]):

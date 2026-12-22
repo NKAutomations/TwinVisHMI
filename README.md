@@ -1,5 +1,13 @@
 # TwinVis Studio
 
+[Erste Geräte, Tabellen, Zeitprofile und Detailseiten anlegen](GERÄTE.md)
+
+**LAN ohne Designer starten** · Einmal im Studio das Projekt veröffentlichen und unter Runtime die LAN-Einstellungen speichern. Anschließend Studio einschließlich seiner LAN-Runtime beenden. Im selben Ordner **TwinVis Runtime.exe** öffnen. Bei mehreren gespeicherten Veröffentlichungen die Projektnummer eingeben. Die Konsole zeigt die Adresse und gegebenenfalls das temporäre Kennwort. Mit Eingabe beenden. Für einen direkten Start ist auch `"TwinVis Runtime.exe" PROJEKT-ID` möglich.
+
+**Projekt speichern und weitergeben** · Die ADS-Auswahl und der gewünschte Bedienmodus bleiben lokal. Für LAN gilt der eigene Bedienmodus unter Runtime. Beim Export öffnet der Browser nach Möglichkeit die Dateiauswahl, sonst verwendet er seinen Downloadordner. Die alten Startskripte für Entwicklungszwecke liegen im Quellcode unter tools/legacy.
+
+**Datentypen und Textlisten** · Im Bereich Datentypen zwischen beiden Reitern wechseln. Textlisten mit numerischen IDs lassen sich als TwinCAT-TcTLO oder JSON-Objekt wie `{"0":"Aus","1":"Ein"}` importieren, zeilenweise bearbeiten und mit dem Projekt speichern.
+
 Die LAN-Runtime kann in Webseiten eingebettet werden, etwa mit einer iframe-Karte in Lovelace. Verwende die im Editor angezeigte LAN-Adresse. Wenn Bedienung aktiviert ist, kann auch die eingebettete Runtime schalten. Jede erreichbare Webseite kann die Runtime einbetten. Bei HTTPS muss auch die Runtime per HTTPS erreichbar sein, damit der Browser sie lädt.
 
 TwinVis Studio ist ein Windows-Editor für TwinCAT-HMIs. Die fertige Visualisierung läuft im Browser, im Vollbild oder im lokalen Netz.
@@ -48,7 +56,7 @@ Links unter **Runtime** die Startseite auswählen und **Veröffentlichen** wähl
 3. Aktiviere **Bedienen erlauben**, wenn die veröffentlichten Schaltaktionen im LAN verfügbar sein sollen. Ohne Anmeldung gilt diese Wahl für alle erreichbaren Geräte im gewählten Netz. Mit eigenen Konten dürfen nur Benutzer mit der Rolle **Bedienen** schreiben. Der Server prüft jede Aktion gegen die laufende Veröffentlichung.
 4. Wähle **LAN-Runtime starten**, kopiere die angezeigte Adresse und öffne sie auf dem Tablet oder PC. Der Studio-Prozess stellt die Runtime bereit. Für eine andere Veröffentlichung oder geänderte Netzwerkeinstellungen stoppe und starte die LAN-Runtime erneut. Zum erstmaligen Erzeugen des HTTPS-Zertifikats benötigt TwinVis OpenSSL, etwa aus Git für Windows. Das öffentliche Zertifikat `data/<IPv4>.crt` kann auf dem Gerät als vertrauenswürdig eingerichtet werden.
 
-**Tablet.cmd** bleibt als separater HTTPS-Start für den bisherigen Lesebetrieb verfügbar. `--project PROJEKT-ID` wählt ein eigenes Projekt, `--ip LAN-IP` die Netzwerkkarte und `--offline` die Anzeige ohne SPS. Das bisherige lokale `tablet.json` enthält `net`, `port` und die expliziten Lesepfade unter `read`. Der Editor bleibt an `127.0.0.1:8765` gebunden.
+**tools/legacy/Tablet.cmd** bleibt als separater HTTPS-Start für den bisherigen Lesebetrieb verfügbar. `--project PROJEKT-ID` wählt ein eigenes Projekt, `--ip LAN-IP` die Netzwerkkarte und `--offline` die Anzeige ohne SPS. Das bisherige lokale `tablet.json` enthält `net`, `port` und die expliziten Lesepfade unter `read`. Der Editor bleibt an `127.0.0.1:8765` gebunden.
 
 Falls der Port nur auf dem Windows-PC erreichbar ist, kann eine Administratorin oder ein Administrator im vertrauenswürdigen Heimnetz den Zugriff für das private Windows-Profil auf TCP 8766 und das lokale Subnetz eingrenzen. Der Befehl wird im TwinVis-Ordner ausgeführt. [Microsoft Learn – New-NetFirewallRule](https://learn.microsoft.com/powershell/module/netsecurity/new-netfirewallrule)
 
@@ -58,7 +66,7 @@ New-NetFirewallRule -DisplayName 'TwinVis Webvisu (LAN)' -Direction Inbound -Act
   -Program (Resolve-Path '.runtime/pythonw.exe').Path
 ```
 
-Diese Regel gilt für die mit **TwinVis Studio.exe** gestartete LAN-Runtime. Für den separaten Start mit **Tablet.cmd** oder für **Start.cmd** verwende `.runtime/python.exe`. Bei einem anderen Runtime-Port ersetze 8766 durch den eingestellten Wert.
+Diese Regel gilt für die mit **TwinVis Studio.exe** gestartete LAN-Runtime. Für den separaten Start mit **tools/legacy/Tablet.cmd** oder für **tools/legacy/Start.cmd** verwende `.runtime/python.exe`. Bei einem anderen Runtime-Port ersetze 8766 durch den eingestellten Wert.
 
 ## Designer
 

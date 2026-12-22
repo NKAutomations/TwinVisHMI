@@ -155,7 +155,7 @@ def create(ip,port,password,feed=None,project=None,*,transport='https',network=N
     if feed and feed.get('derive'):
         from read_scope import PublishedReads
         settings=(release or {}).get('settings',{})
-        feed['allow']=PublishedReads(pages,db.get('constants',{}),roots=db.get('roots',[]),
+        feed['allow']=PublishedReads(pages,db.get('constants',{}),roots=db.get('roots',[]),types=db.get('types'),
                                      local_variables=settings.get('localVariables',[]))
     if feed and feed.get('operate'):
         if not release or not feed.get('derive'):
